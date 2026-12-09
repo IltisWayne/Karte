@@ -2,6 +2,10 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ressourcenkarte Münnerstadt</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#5b7f2f">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="leaflet.css">
 <style>
 :root{--bg:#f3eee3;--surface:#fbf8f1;--ink:#26302a;--muted:#667064;--line:#d9d0bc;--land:#e9dfc8;--water:#a9c7cc;--wall:#9a8a66;--c1:#5b7f2f;--c2:#c0762b;--c3:#a8443a;--c4:#2f7a86;--c5:#6b5b95;--focus:#1c5fd1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -62,11 +66,18 @@ form input,form select,form textarea{background:var(--bg);border:1.5px solid var
 #eq .btn{padding:3px 7px;font-size:1.15rem;line-height:1.3}
 .pin .lk{position:absolute;right:-7px;top:-3px;font-size:11px;font-weight:normal}
 .miss{color:var(--c3);font-size:.8rem}
+.gps a{font-size:18px;text-decoration:none;color:#222;background:#fff}
+.gps a.act{color:#1c5fd1;background:#e6efff}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:2000;max-width:90vw;font-size:.95rem;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.toast[hidden]{display:none}
+#nll{margin:0;font-size:.9rem;color:var(--c1)}
+.ver{font-size:.8rem;color:var(--muted)}
+@media(max-width:800px){#map{height:62vh}.wrap{padding:12px 10px 32px}.sub,.note{font-size:.9rem}.btn{padding:9px 14px}.chip{padding:7px 12px}.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}.list{max-height:none}}
 </style>
 </head><body><div class="wrap">
-<h1>Ressourcenkarte Münnerstadt</h1>
+<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.5</span></h1>
 <p class="sub">Was es in Münnerstadt gibt: Läden und Märkte, Vereine und Hilfen, Energie- und Klimaprojekte, Kultur und Bildung.</p>
-<p class="note"><strong>Stand: Dezember 2026.</strong> Einträge von muennerstadt.de. Nur das Rathaus hat bisher einen geprüften Standort. Alle anderen setzt du im Bearbeiten-Modus per Klick auf die Karte. Eigene Orte und Kategorien legst du ganz unten an. Das Relief gilt für das Gebiet der geladenen Geländedaten und braucht den Ordner relief_tiles neben dieser Datei.</p>
+<p class="note"><strong>Stand: Dezember 2026.</strong> Einträge von muennerstadt.de. Nur das Rathaus hat bisher einen geprüften Standort. Alle anderen setzt du im Bearbeiten-Modus per Klick auf die Karte. Eigene Orte und Kategorien legst du ganz unten an. Unterwegs trägt 📍 einen Ort an deinem Standort ein, ◎ zeigt, wo du bist, und langes Drücken auf die Karte (am PC Rechtsklick) legt dort einen Ort an. Das Relief gilt für das Gebiet der geladenen Geländedaten und braucht den Ordner relief_tiles neben dieser Datei.</p>
 <div class="bar" id="chips" role="group" aria-label="Kategorien"></div>
 <div class="tools"><input id="q" type="search" placeholder="Suchen, z. B. Museum, Solar, Verein" aria-label="Suche"><select id="ort" aria-label="Ortsteil"></select></div>
 <div class="grid">
@@ -81,13 +92,14 @@ form input,form select,form textarea{background:var(--bg);border:1.5px solid var
 <p id="bm" class="sub" aria-live="polite" style="margin:8px 0 0"></p></details>
 <details id="nd"><summary>Eigenen Ort hinzufügen</summary>
 <form id="nf">
+<p id="nll" hidden></p>
 <label>Name<input id="nn" required maxlength="80"></label>
 <label>Kategorie<select id="nk"></select></label>
 <label>Ortsteil<select id="no"></select></label>
 <label>Beschreibung<textarea id="nt" rows="3" maxlength="400"></textarea></label>
 <label>Link (optional)<input id="nu" type="text" placeholder="https://..."></label>
 <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="np" style="margin-top:5px"><span>Für alle sichtbar vormerken. Ohne Haken bleibt der Eintrag privat und nur in diesem Browser.</span></label>
-<button class="go" type="submit">Anlegen und auf der Karte setzen</button>
+<button class="go" type="submit" id="nfb">Anlegen und auf der Karte setzen</button>
 </form></details>
 <details id="cd"><summary>Eigene Kategorie hinzufügen</summary>
 <p class="sub" style="margin:8px 0"><button class="btn" id="cpre" type="button">Vorlage Krisenvorsorge hinzufügen</button> <span id="cpm"></span></p>
@@ -545,11 +557,13 @@ function updateRestore(){$("rs").hidden=!DEL.length;$("rs").textContent="Gelösc
 $("rs").onclick=function(){DEL.forEach(function(d){delete ovr[d.key];R.push(d)});DEL=[];reindex();saveOvr();updateRestore();exportPos();draw()};
 $("nf").onsubmit=function(e){e.preventDefault();
  var u=$("nu").value.trim();if(u&&!/^https?:\/\//i.test(u))u="https://"+u;
- var d={n:$("nn").value.trim(),k:$("nk").value,o:$("no").value,t:$("nt").value.trim(),u:u,p:"",lat:null,lon:null,custom:true,pub:$("np").checked};
+ var ll=pendLL;
+ var d={n:$("nn").value.trim(),k:$("nk").value,o:$("no").value,t:$("nt").value.trim(),u:u,p:"",lat:ll?ll.lat:null,lon:ll?ll.lon:null,custom:true,pub:$("np").checked};
  d.id=R.length;R.push(d);saveCustom();
  on[d.k]=true;chipEls[d.k].setAttribute("aria-pressed","true");$("q").value="";$("ort").value="";
- sel=d.id;edit=true;$("eb").setAttribute("aria-pressed","true");
- this.reset();$("nd").open=false;draw();exportPos();
+ sel=d.id;if(!ll){edit=true;$("eb").setAttribute("aria-pressed","true")}
+ this.reset();clearPend();$("nd").open=false;draw();exportPos();
+ if(ll){map.setView([ll.lat,ll.lon],Math.max(map.getZoom(),17));toast("„"+d.n+"“ ist eingetragen.")}
  $("map").scrollIntoView({behavior:"smooth",block:"center"});};
 ["🛒","🥕","🍎","🍞","🥛","🧀","🍯","🥚","🐓","🐄","🐑","🐝","🌻","🌳","🌲","🍄","🍇","🍺","☕","🍽️","🥐","🧺","🛍️","🏪",
 "🤝","⛺","❤️","👥","👪","🧓","🧒","🏠","🏡","🚑","🩺","💊","🕊️","🙏","⛪","🔔","🆘","📞","🎁","♻️","🗑️",
@@ -592,5 +606,43 @@ $("cpre").onclick=function(){
  P.forEach(function(x){if(CATS[x[0]])return;CATS[x[0]]={n:x[2],e:x[1],h:x[3],custom:true};makeChip(x[0]);n++});
  saveCats();fillCats();exportPos();draw();
  $("cpm").textContent=n?n+" Kategorien hinzugefügt. Neue Einträge sind weiter standardmäßig privat.":"Die Vorlage ist schon vorhanden."};
+var pendLL=null,meM=null,meC=null,watchId=null,lastCtx=0,tT;
+function toast(t){var el=$("toast");clearTimeout(tT);if(!t){el.hidden=true;return}el.textContent=t;el.hidden=false;tT=setTimeout(function(){el.hidden=true},5000)}
+function clearPend(){pendLL=null;$("nll").hidden=true;$("nfb").textContent="Anlegen und auf der Karte setzen"}
+function setPend(lat,lon,acc){
+ pendLL={lat:lat,lon:lon};
+ $("nll").textContent="📍 Standort: "+lat.toFixed(5)+", "+lon.toFixed(5)+(acc?" (GPS, ± "+Math.round(acc)+" m)":" (auf der Karte gewählt)");
+ $("nll").hidden=false;$("nfb").textContent="Anlegen";
+ $("nd").open=true;$("nd").scrollIntoView({behavior:"smooth",block:"start"});
+ setTimeout(function(){$("nn").focus({preventScroll:true})},400)}
+$("nd").addEventListener("toggle",function(){if(!this.open)clearPend()});
+function showMe(p){var ll=[p.coords.latitude,p.coords.longitude],a=p.coords.accuracy;
+ if(!meM){meC=L.circle(ll,{radius:a,weight:1,color:"#1c5fd1",fillOpacity:.12,interactive:false}).addTo(map);
+  meM=L.circleMarker(ll,{radius:8,weight:3,color:"#fff",fillColor:"#1c5fd1",fillOpacity:1,interactive:false}).addTo(map)}
+ else{meM.setLatLng(ll);meC.setLatLng(ll).setRadius(a)}}
+function hideMe(){if(meM){map.removeLayer(meM);map.removeLayer(meC);meM=meC=null}}
+function geoErr(er){toast(er&&er.code===1?"Der Standortzugriff ist nicht erlaubt. Erlaube ihn in Chrome über das Schloss-Symbol neben der Adresse.":"Der Standort konnte nicht bestimmt werden. Versuch es im Freien noch einmal.")}
+var GpsCtl=L.Control.extend({options:{position:"topleft"},onAdd:function(){
+ var c=L.DomUtil.create("div","leaflet-bar gps");
+ c.innerHTML='<a href="#" role="button" id="gl" title="Mein Standort" aria-label="Mein Standort anzeigen">◎</a><a href="#" role="button" id="gh" title="Hier eintragen" aria-label="Ort an meinem Standort eintragen">📍</a>';
+ L.DomEvent.disableClickPropagation(c);L.DomEvent.disableScrollPropagation(c);return c}});
+new GpsCtl().addTo(map);
+$("gl").onclick=function(e){e.preventDefault();var b=this;
+ if(!navigator.geolocation){toast("Dieses Gerät kann keinen Standort bestimmen.");return}
+ if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null;b.classList.remove("act");hideMe();return}
+ var first=true;b.classList.add("act");toast("Standort wird bestimmt …");
+ watchId=navigator.geolocation.watchPosition(function(p){showMe(p);if(first){first=false;toast("");map.setView([p.coords.latitude,p.coords.longitude],Math.max(map.getZoom(),16))}},
+  function(er){geoErr(er);if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;b.classList.remove("act");hideMe()},
+  {enableHighAccuracy:true,maximumAge:5000,timeout:20000})};
+$("gh").onclick=function(e){e.preventDefault();
+ if(!navigator.geolocation){toast("Dieses Gerät kann keinen Standort bestimmen.");return}
+ toast("Standort wird bestimmt …");
+ navigator.geolocation.getCurrentPosition(function(p){
+   var c=p.coords;if(watchId!==null)showMe(p);
+   setPend(c.latitude,c.longitude,c.accuracy);
+   toast(c.accuracy>50?"Der Standort ist ungenau (± "+Math.round(c.accuracy)+" m). Du kannst ihn später mit „Positionen setzen“ korrigieren.":"")},
+  geoErr,{enableHighAccuracy:true,maximumAge:10000,timeout:20000})};
+map.on("contextmenu",function(e){var t=Date.now();if(t-lastCtx<800)return;lastCtx=t;
+ if(edit&&sel>=0)return;setPend(e.latlng.lat,e.latlng.lng,0)});
 updateRestore();exportPos();draw();
-</script></body></html>
+</script><div id="toast" class="toast" role="status" hidden></div></body></html>
