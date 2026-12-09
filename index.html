@@ -80,14 +80,19 @@ form input,form select,form textarea{background:var(--bg);border:1.5px solid var
 .nmb[aria-pressed="true"]{border-color:#c0392b;background:#c0392b;color:#fff}
 .nbanner{background:#c0392b;color:#fff;padding:8px 12px;border-radius:6px;margin:0 0 12px;font-size:.92rem}
 #dist{color:var(--focus);font-weight:bold}
+.qpin{font-size:20px;line-height:30px;text-align:center;background:#fff;border:3px dashed #c0762b;border-radius:50%;box-shadow:0 2px 4px rgba(0,0,0,.4)}
+.qbars{display:grid;gap:6px}.qbar{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr auto;gap:8px;align-items:center;font-size:.9rem}
+.qbar b{display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--col) var(--w),var(--line) var(--w))}
+.qbadges{display:flex;flex-wrap:wrap;gap:6px}.qb{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.88rem;opacity:.55}.qb.on{opacity:1;border-color:var(--c2);background:var(--land)}
+.qb small{color:var(--muted)}
 @media(max-width:800px){#map{height:62vh}.wrap{padding:12px 10px 32px}.sub,.note{font-size:.9rem}.btn{padding:9px 14px}.chip{padding:7px 12px}.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}.list{max-height:none}}
 </style>
 </head><body><div class="wrap">
-<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.86</span> <span id="net" class="net"></span></h1>
+<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.9</span> <span id="net" class="net"></span></h1>
 <div class="mode"><button id="nm" class="nmb" type="button" aria-pressed="false">🟢 Normalbetrieb</button></div>
 <p id="nb" class="nbanner" hidden>🔴 <strong>Notfallmodus:</strong> Die Karte arbeitet nur mit dem Vorrat im Gerät und baut keine Verbindung ins Internet auf. Krisen-Kategorien stehen vorn, die Liste ist nach Entfernung sortiert, sobald ◎ deinen Standort kennt.</p>
 <p class="sub">Was es in Münnerstadt gibt: Läden und Märkte, Vereine und Hilfen, Energie- und Klimaprojekte, Kultur und Bildung.</p>
-<p class="note"><strong>Stand: Dezember 2026.</strong> Einträge von muennerstadt.de. Nur das Rathaus hat bisher einen geprüften Standort. Alle anderen setzt du im Bearbeiten-Modus per Klick auf die Karte. Eigene Orte und Kategorien legst du ganz unten an. Unterwegs trägt 📍 einen Ort an deinem Standort ein, ◎ zeigt, wo du bist, und langes Drücken auf die Karte (am PC Rechtsklick) legt dort einen Ort an. Das Relief gilt für das Gebiet der geladenen Geländedaten und braucht den Ordner relief_tiles neben dieser Datei.</p>
+<p class="note"><strong>Stand: Dezember 2026.</strong> Einträge von muennerstadt.de. Nur das Rathaus hat bisher einen geprüften Standort. Alle anderen setzt du im Bearbeiten-Modus per Klick auf die Karte. Eigene Orte und Kategorien legst du ganz unten an. Unterwegs trägt 📍 einen Ort an deinem Standort ein, ◎ zeigt, wo du bist, 🎯 schlägt dir einen Ort zum Entdecken vor, und langes Drücken auf die Karte (am PC Rechtsklick) legt dort einen Ort an. Das Relief gilt für das Gebiet der geladenen Geländedaten und braucht den Ordner relief_tiles neben dieser Datei.</p>
 <div class="bar" id="chips" role="group" aria-label="Kategorien"></div>
 <div class="tools"><input id="q" type="search" placeholder="Suchen, z. B. Museum, Solar, Verein" aria-label="Suche"><select id="ort" aria-label="Ortsteil"></select></div>
 <div class="grid">
@@ -96,6 +101,11 @@ form input,form select,form textarea{background:var(--bg);border:1.5px solid var
 </div>
 <div><div class="panel" id="detail" aria-live="polite"><p class="empty">Wähle einen Punkt oder einen Eintrag in der Liste.</p></div><ul class="list" id="list"></ul></div>
 </div>
+<details id="qd"><summary>🎯 Entdecken · <span id="qsum"></span></summary>
+<p class="sub" style="margin-top:8px">Die Karte schlägt dir Orte aus OpenStreetMap vor, die im Ernstfall nützlich sein können: Wasserstellen, Apotheken, Ärzte, Defibrillatoren, Schutzhütten und mehr. Geh hin, schau nach und mach den Check-in. Die Angaben können veraltet sein, genau dafür ist dein Besuch da. Jeder Fund wird ein privater Eintrag.</p>
+<div class="edit"><select id="qc" aria-label="Kategorie für Aufträge"></select><button class="go" type="button" id="qn">Nächsten Auftrag vorschlagen</button><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="qa"> Alle offenen auf der Karte</label></div>
+<div id="qcur" class="panel" style="margin-top:10px" hidden></div>
+<div id="qprog" style="margin-top:10px"></div></details>
 <details id="bk"><summary>Meine Daten sichern und laden</summary>
 <p class="sub" style="margin-top:8px">Deine eigenen Orte, Kategorien, Standorte und Änderungen liegen nur in diesem Browser. Mit der Sicherung speicherst du sie in einer Datei und kannst sie hier oder auf einem anderen Gerät wieder laden. Mit Passwort ist die Datei verschlüsselt. Vergisst du das Passwort, lässt sie sich nicht mehr öffnen.</p>
 <p id="bst" class="sub" style="margin:0 0 8px"></p>
@@ -608,7 +618,7 @@ function num(x){return typeof x==="number"&&isFinite(x)}
 var MKEY="muennerstadt-meta-v1",SKEY="muennerstadt-snap-v1",meta={last:0,ch:0},snapT=null;
 try{meta=Object.assign(meta,JSON.parse(localStorage.getItem(MKEY)||"{}"))}catch(e){}
 function saveMeta(){try{localStorage.setItem(MKEY,JSON.stringify(meta))}catch(e){}}
-function collect(){return{v:1,saved:saved,ovr:ovr,
+function collect(){return{v:1,saved:saved,ovr:ovr,q:typeof QS!=="undefined"?QS:undefined,
  custom:R.filter(function(d){return d.custom}).map(function(d){return{n:d.n,k:d.k,o:d.o,t:d.t,u:d.u,p:"",lat:d.lat,lon:d.lon,pub:d.pub?1:0}}),
  cats:Object.keys(CATS).filter(function(k){return CATS[k].custom}).map(function(k){return{id:k,n:CATS[k].n,e:CATS[k].e,h:CATS[k].h}})}}
 function getSnaps(){try{return JSON.parse(localStorage.getItem(SKEY)||"[]")}catch(e){return[]}}
@@ -628,9 +638,10 @@ function applyData(j){
  var cu=(j.custom||[]).filter(function(c){return c&&typeof c.n==="string"&&typeof c.k==="string"}).map(function(c){return{n:c.n.slice(0,80),k:c.k,o:String(c.o||"").slice(0,60),t:String(c.t||"").slice(0,400),u:safeUrl(c.u),p:"",lat:num(c.lat)?c.lat:null,lon:num(c.lon)?c.lon:null,pub:c.pub?1:0}});
  var ca=(j.cats||[]).filter(function(c){return c&&typeof c.id==="string"&&typeof c.n==="string"}).map(function(c){return{id:c.id.replace(/\W/g,"").slice(0,20),n:c.n.slice(0,40),e:Array.from(String(c.e||"")).slice(0,8).join(""),h:/^#[0-9a-f]{6}$/i.test(c.h)?c.h:"#7a5c2e"}});
  var ov={};Object.keys(j.ovr||{}).forEach(function(k){var o=j.ovr[k];if(o&&o.del)ov[k]={del:true};else if(o&&typeof o.n==="string")ov[k]={n:o.n.slice(0,80),k:String(o.k),o:String(o.o||""),t:String(o.t||"").slice(0,400),u:safeUrl(o.u)}});
+ var qs=null;if(j.q&&typeof j.q==="object"){qs={done:{},skip:{}};Object.keys(j.q.done||{}).forEach(function(k){var x=j.q.done[k];if(x&&num(x.t))qs.done[String(k).slice(0,30)]={t:x.t,pts:num(x.pts)?x.pts:0,ok:!!x.ok}});Object.keys(j.q.skip||{}).forEach(function(k){if(num(j.q.skip[k]))qs.skip[String(k).slice(0,30)]=j.q.skip[k]})}
  if(!confirm("Die Daten in diesem Browser werden ersetzt ("+cu.length+" eigene Orte, "+ca.length+" Kategorien). Der jetzige Stand bleibt unter „Frühere Stände“ erhalten. Fortfahren?"))return false;
  snapshot();
- try{localStorage.setItem(KEY,JSON.stringify(sv));localStorage.setItem(CKEY,JSON.stringify(cu));localStorage.setItem(CCKEY,JSON.stringify(ca));localStorage.setItem(OKEY,JSON.stringify(ov))}
+ try{localStorage.setItem(KEY,JSON.stringify(sv));localStorage.setItem(CKEY,JSON.stringify(cu));localStorage.setItem(CCKEY,JSON.stringify(ca));localStorage.setItem(OKEY,JSON.stringify(ov));if(qs)localStorage.setItem("muennerstadt-quest-v1",JSON.stringify(qs))}
  catch(e){$("bm").textContent="Speichern im Browser war nicht möglich.";return false}
  location.reload();return true}
 function b64(u8){var s="";for(var i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)}
@@ -709,7 +720,7 @@ function hideMe(){if(meM){map.removeLayer(meM);map.removeLayer(meC);meM=meC=null
 function geoErr(er){toast(er&&er.code===1?"Der Standortzugriff ist nicht erlaubt. Erlaube ihn in Chrome über das Schloss-Symbol neben der Adresse.":"Der Standort konnte nicht bestimmt werden. Versuch es im Freien noch einmal.")}
 var GpsCtl=L.Control.extend({options:{position:"topleft"},onAdd:function(){
  var c=L.DomUtil.create("div","leaflet-bar gps");
- c.innerHTML='<a href="#" role="button" id="gl" title="Mein Standort" aria-label="Mein Standort anzeigen">◎</a><a href="#" role="button" id="gh" title="Hier eintragen" aria-label="Ort an meinem Standort eintragen">📍</a>';
+ c.innerHTML='<a href="#" role="button" id="gl" title="Mein Standort" aria-label="Mein Standort anzeigen">◎</a><a href="#" role="button" id="gh" title="Hier eintragen" aria-label="Ort an meinem Standort eintragen">📍</a><a href="#" role="button" id="gq" title="Entdecken" aria-label="Nächsten Entdeckungsauftrag vorschlagen">🎯</a>';
  L.DomEvent.disableClickPropagation(c);L.DomEvent.disableScrollPropagation(c);return c}});
 new GpsCtl().addTo(map);
 $("gl").onclick=function(e){e.preventDefault();var b=this;
@@ -815,5 +826,85 @@ $("nm").onclick=function(){
   if((b.have<b.tot||rl.have<rl.tot)&&!confirm("Der Offline-Vorrat ist noch nicht vollständig (Karte "+b.have+" von "+b.tot+", Relief "+rl.have+" von "+rl.tot+" Kacheln). Lade ihn zuerst unter „Offline-Vorrat“. Trotzdem jetzt umschalten?"))return;
   setMode(true)}).catch(function(){setMode(true)})};
 applyMode(true);
+var QKEY="muennerstadt-quest-v1",QS={done:{},skip:{}},QL=null,qCur=null,qLayer=L.layerGroup().addTo(map),qAllLayer=L.layerGroup();
+try{QS=Object.assign(QS,JSON.parse(localStorage.getItem(QKEY)||"{}"))}catch(e){}
+var QCATS=["pw","pm","pu","pt","pv","pe","pg","pk"];
+var QPRESET={pw:["💧","Wasser","#2f6fb0"],pv:["🥫","Vorrat und Lebensmittel","#7a8f2f"],pm:["🩺","Medizin und Erste Hilfe","#c0392b"],pu:["🏠","Unterkunft und Schutz","#7a5c2e"],pk:["📡","Information und Kommunikation","#6b5b95"],pt:["🧭","Treffpunkte und Fluchtwege","#c0762b"],pg:["🔧","Material und Werkzeug","#555e66"],pe:["⛽","Treibstoff und Strom","#2f7a86"]};
+var BADGES=[["first","🥇","Erster Fund","Einen Ort besucht",function(s){return s.total>=1}],
+ ["water","💧","Wasserfinder","3 Wasserstellen besucht",function(s){return(s.c.pw||0)>=3}],
+ ["med","🩺","Sanitäter","3 medizinische Orte besucht",function(s){return(s.c.pm||0)>=3}],
+ ["food","🥫","Versorger","5 Lebensmittelquellen besucht",function(s){return(s.c.pv||0)>=5}],
+ ["safe","🏠","Schutzsucher","3 Schutzorte besucht",function(s){return(s.c.pu||0)>=3}],
+ ["scout","🧭","Kundschafter","10 Orte besucht",function(s){return s.total>=10}],
+ ["tour","🚶","Rundreise","Orte in 5 Ortsteilen besucht",function(s){return s.ot>=5}],
+ ["all","⭐","Allrounder","In jeder Kategorie ein Ort",function(s){return QCATS.every(function(k){return(s.c[k]||0)>=1})}],
+ ["expert","🗺️","Ortskenner","25 Orte besucht",function(s){return s.total>=25}]];
+function qSave(){try{localStorage.setItem(QKEY,JSON.stringify(QS))}catch(e){}if(typeof noteChange==="function")noteChange()}
+function qLoad(){return QL?Promise.resolve(QL):fetch("quests.json").then(function(r){return r.json()}).then(function(j){QL=j;return j})}
+function qStats(){var s={total:0,pts:0,c:{},o:{}},byId={};(QL||[]).forEach(function(q){byId[q.id]=q});
+ Object.keys(QS.done).forEach(function(id){var d=QS.done[id],q=byId[id];s.total++;s.pts+=d.pts||0;if(q){s.c[q.c]=(s.c[q.c]||0)+1;if(q.o!=="Umgebung")s.o[q.o]=1}});
+ s.ot=Object.keys(s.o).length;return s}
+function ensureCat(k){if(CATS[k])return;var p=QPRESET[k];CATS[k]={n:p[1],e:p[0],h:p[2],custom:true};makeChip(k);saveCats();fillCats()}
+function qOrigin(){if(lastFix)return{lat:lastFix.lat,lon:lastFix.lon,gps:true};var c=map.getCenter();return{lat:c.lat,lon:c.lng,gps:false}}
+function qKnown(q){return R.some(function(d){return d.custom&&d.lat!=null&&hav(d.lat,d.lon,q.lat,q.lon)<40})}
+function qIcon(){return L.divIcon({className:"qpin",iconSize:[34,34],iconAnchor:[17,17],html:"❓"})}
+function qProgress(){var s=qStats(),tot={};(QL||[]).forEach(function(q){tot[q.c]=(tot[q.c]||0)+1});
+ $("qsum").textContent=s.pts+" Punkte · "+s.total+" besucht";
+ var h='<p><strong>'+s.pts+' Punkte</strong>, '+s.total+' von '+(QL?QL.length:"?")+' Orten besucht.</p><div class="qbars">';
+ QCATS.forEach(function(k){var p=QPRESET[k],n=s.c[k]||0,t=tot[k]||0;if(!t)return;
+  h+='<div class="qbar"><span>'+p[0]+" "+esc(p[1])+'</span><b style="--w:'+Math.round(100*n/t)+'%;--col:'+p[2]+'"></b><small>'+n+" / "+t+'</small></div>'});
+ h+='</div><p style="margin:10px 0 4px"><strong>Abzeichen</strong></p><div class="qbadges">';
+ BADGES.forEach(function(b){var ok=b[4](s);h+='<span class="qb'+(ok?" on":"")+'" title="'+esc(b[3])+'">'+b[1]+" "+esc(b[2])+(ok?"":' <small>('+esc(b[3])+')</small>')+'</span>'});
+ $("qprog").innerHTML=h+"</div>"}
+function qSuggest(){qLoad().then(function(list){
+ var o=qOrigin(),cat=$("qc").value;
+ var c=list.filter(function(q){return !QS.done[q.id]&&!QS.skip[q.id]&&(!cat||q.c===cat)&&!qKnown(q)});
+ if(!c.length){$("qcur").hidden=false;$("qcur").innerHTML='<p>In dieser Auswahl gibt es keine offenen Aufträge mehr. 🎉</p>'+(Object.keys(QS.skip).length?'<button class="btn" type="button" id="qrs">Übersprungene zurückholen</button>':"");
+  if($("qrs"))$("qrs").onclick=function(){QS.skip={};qSave();qSuggest()};return}
+ c.forEach(function(q){q._d=hav(o.lat,o.lon,q.lat,q.lon)});c.sort(function(a,b){return a._d-b._d});
+ qShow(c[0],o)}).catch(function(){$("qcur").hidden=false;$("qcur").textContent="Die Aufträge konnten nicht geladen werden."})}
+function qShow(q,o){qCur=q;o=o||qOrigin();var p=QPRESET[q.c],dist=hav(o.lat,o.lon,q.lat,q.lon);
+ qLayer.clearLayers();L.marker([q.lat,q.lon],{icon:qIcon(),title:"Auftrag: "+q.l}).addTo(qLayer).on("click",function(){$("qd").open=true;$("qcur").scrollIntoView({behavior:"smooth",block:"center"})});
+ var e=$("qcur");e.hidden=false;
+ e.innerHTML='<h2></h2><span class="tag"></span><p class="tag" id="qinfo"></p><p id="qdist" style="font-weight:bold;color:var(--focus)"></p><div class="edit"><button class="btn" type="button" id="qmap">Auf der Karte zeigen</button><button class="go" type="button" id="qci">📍 Ich bin da</button><button class="btn" type="button" id="qsk">Überspringen</button></div><p id="qmsg" class="sub" aria-live="polite" style="margin:8px 0 0"></p>';
+ e.querySelector("h2").textContent="❓ "+q.l+(q.n?": "+q.n:"");
+ e.querySelector(".tag").textContent=p[0]+" "+p[1]+" · "+q.o+(q.a?" · "+q.a:"");
+ $("qinfo").textContent=(q.h?"Öffnungszeiten laut OpenStreetMap: "+q.h+". ":"")+"Schau nach, ob es den Ort gibt und was dort ist.";
+ $("qdist").textContent=(dist<1000?Math.round(dist/10)*10+" m":(dist/1000).toFixed(1).replace(".",",")+" km")+" Luftlinie "+(o.gps?"von dir":"von der Kartenmitte (tippe auf ◎ für deinen Standort)");
+ $("qmap").onclick=function(){map.setView([q.lat,q.lon],Math.max(map.getZoom(),16));$("map").scrollIntoView({behavior:"smooth",block:"center"})};
+ $("qsk").onclick=function(){QS.skip[q.id]=Date.now();qSave();qSuggest()};
+ $("qci").onclick=function(){
+  if(!navigator.geolocation){$("qmsg").textContent="Dieses Gerät kann keinen Standort bestimmen.";return}
+  $("qmsg").textContent="Standort wird geprüft …";
+  navigator.geolocation.getCurrentPosition(function(pos){showMe(pos);
+   var d=hav(pos.coords.latitude,pos.coords.longitude,q.lat,q.lon),tol=150+Math.min(pos.coords.accuracy||0,100);
+   if(d>tol){$("qmsg").textContent="Du bist noch "+Math.round(d)+" m entfernt. Für den Check-in musst du näher als 150 m sein.";return}
+   qForm(q)},function(er){geoErr(er);$("qmsg").textContent=""},{enableHighAccuracy:true,maximumAge:15000,timeout:20000})};
+ if(!$("qd").open)$("qd").open=true}
+function qForm(q){var e=$("qcur");
+ e.innerHTML='<h2></h2><form id="qf"><fieldset style="border:0;padding:0;margin:0"><legend>Gibt es den Ort?</legend><label style="display:inline"><input type="radio" name="qex" value="1" checked> Ja</label> <label style="display:inline"><input type="radio" name="qex" value="0"> Nein, nicht mehr</label></fieldset>'+
+ '<label>Zugänglich?<select id="qac"><option value="">weiß nicht</option><option>frei zugänglich</option><option>eingeschränkt (Öffnungszeiten, Schlüssel …)</option><option>nicht zugänglich</option></select></label>'+
+ '<label>Öffnungszeiten<input id="qh" maxlength="120"></label><label>Was gibt es dort? (Notiz)<textarea id="qno" rows="3" maxlength="300"></textarea></label>'+
+ '<button class="go" type="submit">Check-in speichern</button></form>';
+ e.querySelector("h2").textContent="✅ "+q.l+(q.n?": "+q.n:"");$("qh").value=q.h||"";
+ $("qf").onsubmit=function(ev){ev.preventDefault();
+  var ex=this.querySelector('input[name="qex"]:checked').value==="1",ac=$("qac").value,h=$("qh").value.trim(),no=$("qno").value.trim();
+  var s0=qStats(),first=!(s0.c[q.c]>0),pts=ex?10+((ac&&(h||no))?5:0)+(first?20:0):5,before=BADGES.filter(function(b){return b[4](s0)}).length;
+  QS.done[q.id]={t:Date.now(),pts:pts,ok:ex};delete QS.skip[q.id];qSave();
+  if(ex){ensureCat(q.c);
+   var t=[q.l+(q.a?", "+q.a:"")+".",ac?"Zugang: "+ac+".":"",h?"Öffnungszeiten: "+h+".":"",no&&!/[.!?]$/.test(no)?no+".":no,"Besucht am "+new Date().toLocaleDateString("de-DE")+"."].filter(Boolean).join(" ");
+   var d={n:(q.n||q.l).slice(0,80),k:q.c,o:ORTE.indexOf(q.o)>-1?q.o:"Gesamtstadt",t:t.slice(0,400),u:"",p:"",lat:q.lat,lon:q.lon,custom:true,pub:false};
+   d.id=R.length;R.push(d);saveCustom();on[d.k]=true;if(chipEls[d.k])chipEls[d.k].setAttribute("aria-pressed","true");draw()}
+  qLayer.clearLayers();qProgress();qAll();
+  var s1=qStats(),nb=BADGES.filter(function(b){return b[4](s1)});
+  e.innerHTML='<p style="font-size:1.1rem"><strong>+'+pts+' Punkte!</strong> '+(ex?"Der Ort ist jetzt dein privater Eintrag.":"Danke, der Ort wird nicht mehr vorgeschlagen.")+'</p>'+(nb.length>before?'<p>🏅 Neues Abzeichen: '+esc(nb.filter(function(b){return !b[4](s0)}).map(function(b){return b[1]+" "+b[2]}).join(", "))+'</p>':"")+'<button class="go" type="button" id="qnx">Nächster Auftrag</button>';
+  $("qnx").onclick=qSuggest;toast("+"+pts+" Punkte")}}
+function qAll(){qAllLayer.clearLayers();if(!$("qa").checked){map.removeLayer(qAllLayer);return}
+ qLoad().then(function(list){list.forEach(function(q){if(QS.done[q.id])return;var p=QPRESET[q.c];
+  L.circleMarker([q.lat,q.lon],{radius:5,weight:1,color:"#fff",fillColor:p[2],fillOpacity:.7}).bindTooltip(p[0]+" "+q.l+(q.n?": "+q.n:"")).on("click",function(){qShow(q)}).addTo(qAllLayer)});
+  qAllLayer.addTo(map)})}
+$("qc").innerHTML='<option value="">Alle Kategorien</option>'+QCATS.map(function(k){return '<option value="'+k+'">'+QPRESET[k][0]+" "+esc(QPRESET[k][1])+"</option>"}).join("");
+$("qn").onclick=qSuggest;$("gq").onclick=function(e){e.preventDefault();$("qd").open=true;qSuggest();setTimeout(function(){$("qcur").scrollIntoView({behavior:"smooth",block:"center"})},300)};$("qa").onchange=qAll;
+qLoad().then(qProgress).catch(function(){$("qsum").textContent="offline nicht geladen"});
 updateRestore();exportPos();draw();
 </script><div id="toast" class="toast" role="status" hidden></div></body></html>

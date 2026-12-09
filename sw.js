@@ -1,9 +1,9 @@
 // Ressourcenkarte Münnerstadt – Service Worker (Prototyp 0.85)
 // Hält Seite, Leaflet und Relief als Vorrat im Gerät, damit die Karte ohne Netz startet.
-var V="karte-v0.86";
+var V="karte-v0.9";
 var RELIEF="karte-relief-v1",BASE="karte-base-v1",EXT="karte-ext-v1",EXT_MAX=4000;
 var CORE=["./","index.html","leaflet.js","leaflet.css","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png",
- "images/layers.png","images/layers-2x.png","images/marker-icon.png","images/marker-icon-2x.png","images/marker-shadow.png","relief_tiles.json","basemap_tiles.json"];
+ "images/layers.png","images/layers-2x.png","images/marker-icon.png","images/marker-icon-2x.png","images/marker-shadow.png","relief_tiles.json","basemap_tiles.json","quests.json"];
 var TILEHOSTS=["server.arcgisonline.com","tile.openstreetmap.org","tile.opentopomap.org","a.tile.opentopomap.org","b.tile.opentopomap.org","c.tile.opentopomap.org"];
 
 self.addEventListener("install",function(e){
