@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ressourcenkarte Münnerstadt</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="leaflet.css">
 <style>
 :root{--bg:#f3eee3;--surface:#fbf8f1;--ink:#26302a;--muted:#667064;--line:#d9d0bc;--land:#e9dfc8;--water:#a9c7cc;--wall:#9a8a66;--c1:#5b7f2f;--c2:#c0762b;--c3:#a8443a;--c4:#2f7a86;--c5:#6b5b95;--focus:#1c5fd1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1b201c;--surface:#242b25;--ink:#e8e6da;--muted:#a3ab9f;--line:#3a443c;--land:#2c332b;--water:#2f4a50;--wall:#7d7152;--c1:#8db65a;--c2:#e09a52;--c3:#e07a6d;--c4:#5fb3c0;--c5:#a597d4;--focus:#7fb0ff}}
@@ -99,7 +99,7 @@ form input,form select,form textarea{background:var(--bg);border:1.5px solid var
 <button class="go" type="submit">Kategorie anlegen</button>
 </form>
 <ul class="list" id="cl"></ul></details></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="leaflet.js"></script>
 <script>
 var BASE="https://www.muennerstadt.de/";
 var R=[
