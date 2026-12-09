@@ -83,7 +83,7 @@ form input,form select,form textarea{background:var(--bg);border:1.5px solid var
 @media(max-width:800px){#map{height:62vh}.wrap{padding:12px 10px 32px}.sub,.note{font-size:.9rem}.btn{padding:9px 14px}.chip{padding:7px 12px}.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}.list{max-height:none}}
 </style>
 </head><body><div class="wrap">
-<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.85</span> <span id="net" class="net"></span></h1>
+<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.86</span> <span id="net" class="net"></span></h1>
 <div class="mode"><button id="nm" class="nmb" type="button" aria-pressed="false">🟢 Normalbetrieb</button></div>
 <p id="nb" class="nbanner" hidden>🔴 <strong>Notfallmodus:</strong> Die Karte arbeitet nur mit dem Vorrat im Gerät und baut keine Verbindung ins Internet auf. Krisen-Kategorien stehen vorn, die Liste ist nach Entfernung sortiert, sobald ◎ deinen Standort kennt.</p>
 <p class="sub">Was es in Münnerstadt gibt: Läden und Märkte, Vereine und Hilfen, Energie- und Klimaprojekte, Kultur und Bildung.</p>
@@ -619,7 +619,7 @@ function snapshot(){var s=getSnaps(),d=JSON.stringify(collect());
  fillSnaps()}
 function noteChange(){meta.ch=(meta.ch||0)+1;saveMeta();clearTimeout(snapT);snapT=setTimeout(snapshot,2000);if($("bst"))bStatus()}
 function ago(t){var m=Math.round((Date.now()-t)/60000);if(m<2)return"gerade eben";if(m<60)return"vor "+m+" Minuten";var h=Math.round(m/60);if(h<24)return"vor "+h+" Stunden";var d=Math.round(h/24);return d===1?"gestern":"vor "+d+" Tagen"}
-function bStatus(){$("bst").textContent=(meta.last?"Letzte Sicherung: "+ago(meta.last)+".":"Du hast noch keine Sicherung gespeichert.")+(meta.ch?" Seitdem "+meta.ch+" Änderung"+(meta.ch===1?"":"en")+".":" Seitdem keine Änderungen.")}
+function bStatus(){$("bst").textContent=meta.last?"Letzte Sicherung: "+ago(meta.last)+"."+(meta.ch?" Seitdem "+meta.ch+" Änderung"+(meta.ch===1?"":"en")+".":" Seitdem keine Änderungen."):"Du hast noch keine Sicherung gespeichert."}
 function fillSnaps(){var s=getSnaps(),el=$("snp");if(!el)return;
  el.innerHTML=s.length?s.slice().reverse().map(function(x,i){var d=new Date(x.t);return '<option value="'+(s.length-1-i)+'">'+d.toLocaleDateString("de-DE")+" "+d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" · "+x.d.custom.length+" eigene Orte</option>"}).join(""):"<option value=\"\">noch keine</option>";
  $("snr").disabled=!s.length}
@@ -656,8 +656,21 @@ $("bs").onclick=function(){makeBackup().then(function(r){if(!r)return;
  document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
  $("bm").textContent="Sicherung gespeichert ("+r.n+" eigene Orte, "+(r.enc?"mit Passwort verschlüsselt":"unverschlüsselt")+")."+(r.enc?" Ohne das Passwort lässt sie sich nicht mehr öffnen.":"")}).catch(function(){$("bm").textContent="Die Sicherung ist fehlgeschlagen."})};
 (function(){try{var t=new File(["{}"],"t.json",{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[t]}))$("bsh").hidden=false}catch(e){}})();
-$("bsh").onclick=function(){makeBackup().then(function(r){if(!r)return;
- return navigator.share({files:[r.file],title:"Ressourcenkarte-Sicherung"}).then(function(){$("bm").textContent="Sicherung geteilt ("+(r.enc?"verschlüsselt":"unverschlüsselt")+")."})}).catch(function(e){if(!e||e.name!=="AbortError")$("bm").textContent="Teilen war nicht möglich. Nutze „Sicherung speichern“."})};
+var shareReady=null;
+function dl(file){var a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},1000)}
+function shareBtnReset(){shareReady=null;$("bsh").textContent="Sicherung teilen"}
+$("bsh").onclick=function(){
+ if(shareReady){var r=shareReady;shareBtnReset();
+  var fail=function(e){if(e&&e.name==="AbortError"){$("bm").textContent="Teilen abgebrochen.";return}
+   dl(r.file);$("bm").textContent="Teilen hat nicht geklappt"+(e&&e.name?" ("+e.name+")":"")+". Die Sicherung wurde stattdessen heruntergeladen und liegt im Ordner Downloads."};
+  try{navigator.share({files:[r.file],title:"Ressourcenkarte-Sicherung"}).then(function(){$("bm").textContent="Sicherung geteilt ("+(r.enc?"verschlüsselt":"unverschlüsselt")+")."}).catch(fail)}catch(e){fail(e)}
+  return}
+ makeBackup().then(function(r){if(!r)return;
+  var f=r.file;
+  if(!(navigator.canShare&&navigator.canShare({files:[f]}))){f=new File([f],f.name,{type:"text/plain"})}
+  if(!(navigator.canShare&&navigator.canShare({files:[f]}))){dl(r.file);$("bm").textContent="Dieser Browser kann keine Dateien teilen. Die Sicherung liegt jetzt im Ordner Downloads.";return}
+  shareReady={file:f,enc:r.enc};$("bsh").textContent="📤 Jetzt teilen";
+  $("bm").textContent="Sicherung ist vorbereitet. Tippe jetzt auf „📤 Jetzt teilen“."}).catch(function(){$("bm").textContent="Die Sicherung ist fehlgeschlagen."})};
 $("bo").onclick=function(){$("bl").click()};
 $("bl").onchange=function(){
  var f=this.files[0],inp=this;if(!f)return;var r=new FileReader();
