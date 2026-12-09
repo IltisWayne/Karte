@@ -75,10 +75,17 @@ form input,form select,form textarea{background:var(--bg);border:1.5px solid var
 .ver{font-size:.8rem;color:var(--muted)}
 .net{font-size:.8rem;font-weight:normal;white-space:nowrap}.net.on{color:var(--c1)}.net.off{color:var(--c3)}
 #ofs{line-height:1.7}
+.mode{margin:6px 0 12px}
+.nmb{border:2px solid var(--c1);border-radius:999px;padding:9px 18px;font-weight:bold;background:var(--surface);cursor:pointer}
+.nmb[aria-pressed="true"]{border-color:#c0392b;background:#c0392b;color:#fff}
+.nbanner{background:#c0392b;color:#fff;padding:8px 12px;border-radius:6px;margin:0 0 12px;font-size:.92rem}
+#dist{color:var(--focus);font-weight:bold}
 @media(max-width:800px){#map{height:62vh}.wrap{padding:12px 10px 32px}.sub,.note{font-size:.9rem}.btn{padding:9px 14px}.chip{padding:7px 12px}.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}.list{max-height:none}}
 </style>
 </head><body><div class="wrap">
-<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.7</span> <span id="net" class="net"></span></h1>
+<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.8</span> <span id="net" class="net"></span></h1>
+<div class="mode"><button id="nm" class="nmb" type="button" aria-pressed="false">🟢 Normalbetrieb</button></div>
+<p id="nb" class="nbanner" hidden>🔴 <strong>Notfallmodus:</strong> Die Karte arbeitet nur mit dem Vorrat im Gerät und baut keine Verbindung ins Internet auf. Krisen-Kategorien stehen vorn, die Liste ist nach Entfernung sortiert, sobald ◎ deinen Standort kennt.</p>
 <p class="sub">Was es in Münnerstadt gibt: Läden und Märkte, Vereine und Hilfen, Energie- und Klimaprojekte, Kultur und Bildung.</p>
 <p class="note"><strong>Stand: Dezember 2026.</strong> Einträge von muennerstadt.de. Nur das Rathaus hat bisher einen geprüften Standort. Alle anderen setzt du im Bearbeiten-Modus per Klick auf die Karte. Eigene Orte und Kategorien legst du ganz unten an. Unterwegs trägt 📍 einen Ort an deinem Standort ein, ◎ zeigt, wo du bist, und langes Drücken auf die Karte (am PC Rechtsklick) legt dort einen Ort an. Das Relief gilt für das Gebiet der geladenen Geländedaten und braucht den Ordner relief_tiles neben dieser Datei.</p>
 <div class="bar" id="chips" role="group" aria-label="Kategorien"></div>
@@ -504,7 +511,9 @@ function pinIcon(d){var c=CATS[d.k],on=d.id===sel;
  return L.divIcon({className:"pin"+(on?" sel":""),iconSize:[30,40],iconAnchor:[15,40],
   html:'<svg viewBox="0 0 30 40" width="30" height="40" aria-hidden="true"><path d="M15 1C7 1 1 7 1 15c0 10.5 14 24 14 24s14-13.5 14-24C29 7 23 1 15 1z" fill="'+c.h+'" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="10" fill="#fff" fill-opacity=".92"/></svg><span>'+esc(c.e)+'</span>'+(d.custom&&!d.pub?'<b class="lk">🔒</b>':'')});}
 function vis(){var q=$("q").value.trim().toLowerCase(),o=$("ort").value;
- return R.filter(function(d){return on[d.k]&&(!o||d.o===o)&&(!q||(d.n+" "+d.t+" "+d.o).toLowerCase().indexOf(q)>-1)})}
+ var r=R.filter(function(d){return on[d.k]&&(!o||d.o===o)&&(!q||(d.n+" "+d.t+" "+d.o).toLowerCase().indexOf(q)>-1)});
+ if(typeof notfall!=="undefined"&&notfall)r.sort(function(a,b){return crRank(a)-crRank(b)||dFix(a)-dFix(b)});
+ return r}
 function pick(i){sel=i;draw();var d=R[i];if(d.lat!=null)map.panTo([d.lat,d.lon])}
 function exportPos(){var L1=[],L2=[];
  Object.keys(CATS).forEach(function(k){if(CATS[k].custom&&R.some(function(r){return r.custom&&r.pub&&r.k===k}))L1.push("KATEGORIE | "+CATS[k].n+" | "+CATS[k].e+" | "+CATS[k].h)});
@@ -538,13 +547,14 @@ function draw(){
    var ps=p.querySelectorAll("p");ps[0].textContent=d.t;
    var tt=terrainText(d);if(tt){var te=document.createElement("p");te.className="tag";te.textContent=tt;ps[0].after(te)}
    var a=p.querySelector("a");
-   if(d.u){a.href=d.u;a.textContent=d.u.indexOf(BASE)===0?"Mehr auf muennerstadt.de":"Mehr dazu"}else a.parentNode.remove();
+   var dp=document.createElement("p");dp.id="dist";dp.className="tag";ps[0].after(dp);
+    if(d.u&&!(typeof notfall!=="undefined"&&notfall)){a.href=d.u;a.textContent=d.u.indexOf(BASE)===0?"Mehr auf muennerstadt.de":"Mehr dazu"}else a.parentNode.remove();
    var ac=p.querySelector(".acts");
    [["Bearbeiten",function(){openEdit(d)}],["Löschen",function(){delEntry(d)}]].forEach(function(x){
     var b=document.createElement("button");b.className="btn";b.type="button";b.textContent=x[0];b.style.marginRight="8px";b.onclick=x[1];ac.appendChild(b)});
   }
  else p.innerHTML='<p class="empty">Wähle einen Punkt oder einen Eintrag in der Liste.</p>';
- hint();}
+ hint();if(typeof updDist==="function")updDist();}
 function optList(list){return list.map(function(o){return "<option>"+esc(o)+"</option>"}).join("")}
 function openEdit(d){
  var p=$("detail");
@@ -629,7 +639,7 @@ function setPend(lat,lon,acc){
  $("nd").open=true;$("nd").scrollIntoView({behavior:"smooth",block:"start"});
  setTimeout(function(){$("nn").focus({preventScroll:true})},400)}
 $("nd").addEventListener("toggle",function(){if(!this.open)clearPend()});
-function showMe(p){var ll=[p.coords.latitude,p.coords.longitude],a=p.coords.accuracy;
+function showMe(p){var ll=[p.coords.latitude,p.coords.longitude],a=p.coords.accuracy;lastFix={lat:ll[0],lon:ll[1],acc:a};updDist();
  if(!meM){meC=L.circle(ll,{radius:a,weight:1,color:"#1c5fd1",fillOpacity:.12,interactive:false}).addTo(map);
   meM=L.circleMarker(ll,{radius:8,weight:3,color:"#fff",fillColor:"#1c5fd1",fillOpacity:1,interactive:false}).addTo(map)}
  else{meM.setLatLng(ll);meC.setLatLng(ll).setRadius(a)}}
@@ -659,7 +669,7 @@ map.on("contextmenu",function(e){var t=Date.now();if(t-lastCtx<800)return;lastCt
  if(edit&&sel>=0)return;setPend(e.latlng.lat,e.latlng.lng,0)});
 
 var SETS={relief:{c:"karte-relief-v1",f:"relief_tiles.json",d:"relief_tiles/",n:"Relief"},base:{c:"karte-base-v1",f:"basemap_tiles.json",d:"basemap_tiles/",n:"Offline-Karte"}},ECACHE="karte-ext-v1",ofBusy=false;
-function setNet(){var b=$("net");b.textContent=navigator.onLine?"● online":"● offline";b.className="net "+(navigator.onLine?"on":"off")}
+function setNet(){var b=$("net");if(typeof notfall!=="undefined"&&notfall){b.textContent="● Notfall: nur Vorrat";b.className="net off";return}b.textContent=navigator.onLine?"● online":"● offline";b.className="net "+(navigator.onLine?"on":"off")}
 addEventListener("online",setNet);addEventListener("offline",setNet);setNet();
 var swOK=("serviceWorker" in navigator)&&!!window.caches&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1");
 function mb(x){return (x/1048576).toFixed(x<10485760?1:0).replace(".",",")+" MB"}
@@ -689,6 +699,7 @@ function loadSet(k){var S=SETS[k];
      if(done%20===0||done===todo.length)$("ofm").textContent=S.n+" wird geladen: "+done+" von "+todo.length+(fail?" ("+fail+" fehlgeschlagen)":"");return next()})}
    return Promise.all([next(),next(),next(),next(),next(),next()]).then(function(){return fail})})})}
 function loadAll(){
+ if(notfall){$("ofm").textContent="Im Notfallmodus lädt die Karte nichts aus dem Internet. Schalte dafür auf Normalbetrieb.";return}
  if(ofBusy||!swOK)return;ofBusy=true;
  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
  var fails=0;
@@ -701,8 +712,46 @@ $("ofl").onclick=loadAll;
 $("of").addEventListener("toggle",function(){if(this.open)ofStatus()});
 if(swOK){
  navigator.serviceWorker.register("sw.js").catch(function(){});
- navigator.serviceWorker.ready.then(function(){ofStatus();
+ navigator.serviceWorker.ready.then(function(reg){ofStatus();if(reg.active)reg.active.postMessage({t:"mode",notfall:notfall});if(notfall)return;
   var cn=navigator.connection;if(navigator.onLine&&cn&&(cn.type==="wifi"||cn.type==="ethernet")&&!cn.saveData)loadRelief()})}
 ofStatus();
+var NKEY="muennerstadt-mode-v1",notfall=false,lastFix=null;try{notfall=localStorage.getItem(NKEY)==="notfall"}catch(e){}
+var CRISIS=["pw","pm","pu","pt","pv","pk","pe","pg"],QUIET=["k","w","u"];
+function crRank(d){var i=CRISIS.indexOf(d.k);return i<0?99:i}
+function hav(a1,o1,a2,o2){var r=Math.PI/180,x=Math.sin((a2-a1)*r/2),y=Math.sin((o2-o1)*r/2),h=x*x+Math.cos(a1*r)*Math.cos(a2*r)*y*y;return 12742000*Math.asin(Math.sqrt(h))}
+function dFix(d){return lastFix&&d.lat!=null?hav(lastFix.lat,lastFix.lon,d.lat,d.lon):1e12}
+function updDist(){var e=$("dist"),d=R[sel];if(!e)return;
+ if(!d||d.lat==null){e.textContent="";return}
+ if(!lastFix){e.textContent="Tippe auf ◎, dann siehst du hier Entfernung und Richtung.";e.style.fontWeight="normal";return}
+ var m=hav(lastFix.lat,lastFix.lon,d.lat,d.lon),r=Math.PI/180,
+  y=Math.sin((d.lon-lastFix.lon)*r)*Math.cos(d.lat*r),x=Math.cos(lastFix.lat*r)*Math.sin(d.lat*r)-Math.sin(lastFix.lat*r)*Math.cos(d.lat*r)*Math.cos((d.lon-lastFix.lon)*r),
+  br=(Math.atan2(y,x)/r+360)%360,nm=["Norden","Nordosten","Osten","Südosten","Süden","Südwesten","Westen","Nordwesten"][Math.round(br/45)%8];
+ e.style.fontWeight="bold";
+ e.textContent=m<30?"📍 Du bist hier.":"🧭 "+(m<1000?Math.round(m/10)*10+" m":(m/1000).toFixed(1).replace(".",",")+" km")+" Luftlinie Richtung "+nm+" ("+Math.round(br)+"°)"}
+function chipOrder(){var c=$("chips");
+ if(notfall)CRISIS.slice().reverse().forEach(function(k){if(chipEls[k])c.insertBefore(chipEls[k],c.firstChild)});
+ else Object.keys(CATS).forEach(function(k){if(chipEls[k])c.appendChild(chipEls[k])})}
+function swMode(){if(swOK&&navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage({t:"mode",notfall:notfall})}
+function applyMode(first){
+ document.body.classList.toggle("notfall",notfall);
+ $("nm").setAttribute("aria-pressed",String(notfall));$("nm").textContent=notfall?"🔴 Notfallmodus aktiv (tippen für Normalbetrieb)":"🟢 Normalbetrieb (tippen für Notfallmodus)";
+ $("nb").hidden=!notfall;
+ if(notfall)document.documentElement.setAttribute("data-theme","dark");else document.documentElement.removeAttribute("data-theme");
+ if(notfall){
+  Object.keys(BASES).forEach(function(k){if(BASES[k]!==baseLayer&&map.hasLayer(BASES[k]))map.removeLayer(BASES[k])});
+  if(!map.hasLayer(baseLayer))baseLayer.addTo(map);
+  QUIET.forEach(function(k){if(chipEls[k]){on[k]=0;chipEls[k].setAttribute("aria-pressed","false")}});
+ }else if(!first){QUIET.forEach(function(k){if(chipEls[k]){on[k]=1;chipEls[k].setAttribute("aria-pressed","true")}})}
+ chipOrder();setNet();draw();swMode()}
+function setMode(v){notfall=v;try{localStorage.setItem(NKEY,v?"notfall":"normal")}catch(e){}
+ applyMode(false);toast(v?"Notfallmodus an. Die Karte nutzt nur noch den Vorrat im Gerät.":"Normalbetrieb. Die Karte nutzt wieder das Internet.")}
+$("nm").onclick=function(){
+ if(notfall){setMode(false);return}
+ if(!swOK){if(confirm("Ohne Offline-Vorrat (nur über https möglich) fehlen im Notfallmodus Teile der Karte. Trotzdem umschalten?"))setMode(true);return}
+ Promise.all([setCount("base"),setCount("relief")]).then(function(r){
+  var b=r[0],rl=r[1];
+  if((b.have<b.tot||rl.have<rl.tot)&&!confirm("Der Offline-Vorrat ist noch nicht vollständig (Karte "+b.have+" von "+b.tot+", Relief "+rl.have+" von "+rl.tot+" Kacheln). Lade ihn zuerst unter „Offline-Vorrat“. Trotzdem jetzt umschalten?"))return;
+  setMode(true)}).catch(function(){setMode(true)})};
+applyMode(true);
 updateRestore();exportPos();draw();
 </script><div id="toast" class="toast" role="status" hidden></div></body></html>

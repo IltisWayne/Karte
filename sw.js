@@ -1,6 +1,6 @@
-// Ressourcenkarte Münnerstadt – Service Worker (Prototyp 0.7)
+// Ressourcenkarte Münnerstadt – Service Worker (Prototyp 0.8)
 // Hält Seite, Leaflet und Relief als Vorrat im Gerät, damit die Karte ohne Netz startet.
-var V="karte-v0.7";
+var V="karte-v0.8";
 var RELIEF="karte-relief-v1",BASE="karte-base-v1",EXT="karte-ext-v1",EXT_MAX=4000;
 var CORE=["./","index.html","leaflet.js","leaflet.css","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png",
  "images/layers.png","images/layers-2x.png","images/marker-icon.png","images/marker-icon-2x.png","images/marker-shadow.png","relief_tiles.json","basemap_tiles.json"];
@@ -37,14 +37,31 @@ function extTile(req){
  })});
 }
 
+// Notfallmodus: Die Seite meldet den Modus, er wird im Gerät gemerkt.
+var MODE=null;
+function getMode(){if(MODE!==null)return Promise.resolve(MODE);
+ return caches.open("karte-state").then(function(c){return c.match("__mode")}).then(function(r){return r?r.text():"normal"}).then(function(t){MODE=t;return t}).catch(function(){return "normal"})}
+self.addEventListener("message",function(e){
+ if(e.data&&e.data.t==="mode"){MODE=e.data.notfall?"notfall":"normal";
+  e.waitUntil(caches.open("karte-state").then(function(c){return c.put("__mode",new Response(MODE))}))}
+});
+function offlineOnly(req,u){
+ if(u.origin===self.location.origin&&(req.mode==="navigate"||/\/(index\.html)?$/.test(u.pathname)))
+  return caches.open(V).then(function(c){return c.match("index.html")}).then(function(r){return r||new Response("Nicht im Vorrat",{status:503})});
+ return caches.match(req,{ignoreSearch:true}).then(function(r){return r||caches.match(req.url)}).then(function(r){return r||new Response("",{status:503,statusText:"Notfallmodus"})});
+}
+function normal(req,u){
+ if(u.origin===self.location.origin){
+  if(u.pathname.indexOf("/relief_tiles/")>-1)return cacheFirst(req,RELIEF);
+  if(u.pathname.indexOf("/basemap_tiles/")>-1)return cacheFirst(req,BASE);
+  if(req.mode==="navigate"||/\/(index\.html)?$/.test(u.pathname))return pageNetworkFirst(req);
+  return cacheFirst(req,V);
+ }
+ if(TILEHOSTS.indexOf(u.hostname)>-1)return extTile(req);
+ return fetch(req);
+}
 self.addEventListener("fetch",function(e){
  var req=e.request;if(req.method!=="GET")return;
- var u=new URL(req.url);
- if(u.origin===self.location.origin){
-  if(u.pathname.indexOf("/relief_tiles/")>-1)return e.respondWith(cacheFirst(req,RELIEF));
-  if(u.pathname.indexOf("/basemap_tiles/")>-1)return e.respondWith(cacheFirst(req,BASE));
-  if(req.mode==="navigate"||/\/(index\.html)?$/.test(u.pathname))return e.respondWith(pageNetworkFirst(req));
-  return e.respondWith(cacheFirst(req,V));
- }
- if(TILEHOSTS.indexOf(u.hostname)>-1)return e.respondWith(extTile(req));
+ var u=new URL(req.url);if(u.protocol!=="http:"&&u.protocol!=="https:")return;
+ e.respondWith(getMode().then(function(m){return m==="notfall"?offlineOnly(req,u):normal(req,u)}));
 });
