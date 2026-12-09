@@ -73,10 +73,12 @@ form input,form select,form textarea{background:var(--bg);border:1.5px solid var
 .toast[hidden]{display:none}
 #nll{margin:0;font-size:.9rem;color:var(--c1)}
 .ver{font-size:.8rem;color:var(--muted)}
+.net{font-size:.8rem;font-weight:normal;white-space:nowrap}.net.on{color:var(--c1)}.net.off{color:var(--c3)}
+#ofs{line-height:1.7}
 @media(max-width:800px){#map{height:62vh}.wrap{padding:12px 10px 32px}.sub,.note{font-size:.9rem}.btn{padding:9px 14px}.chip{padding:7px 12px}.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}.list{max-height:none}}
 </style>
 </head><body><div class="wrap">
-<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.5</span></h1>
+<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.6</span> <span id="net" class="net"></span></h1>
 <p class="sub">Was es in Münnerstadt gibt: Läden und Märkte, Vereine und Hilfen, Energie- und Klimaprojekte, Kultur und Bildung.</p>
 <p class="note"><strong>Stand: Dezember 2026.</strong> Einträge von muennerstadt.de. Nur das Rathaus hat bisher einen geprüften Standort. Alle anderen setzt du im Bearbeiten-Modus per Klick auf die Karte. Eigene Orte und Kategorien legst du ganz unten an. Unterwegs trägt 📍 einen Ort an deinem Standort ein, ◎ zeigt, wo du bist, und langes Drücken auf die Karte (am PC Rechtsklick) legt dort einen Ort an. Das Relief gilt für das Gebiet der geladenen Geländedaten und braucht den Ordner relief_tiles neben dieser Datei.</p>
 <div class="bar" id="chips" role="group" aria-label="Kategorien"></div>
@@ -91,6 +93,11 @@ form input,form select,form textarea{background:var(--bg);border:1.5px solid var
 <p class="sub" style="margin-top:8px">Deine eigenen Orte, Kategorien, Standorte und Änderungen liegen nur in diesem Browser. Mit der Sicherung speicherst du sie in einer Datei auf deinem Gerät und kannst sie hier oder auf einem anderen Gerät wieder laden. Die Datei enthält auch private Einträge, gib sie nicht weiter.</p>
 <div class="edit"><button class="btn" id="bs" type="button">Sicherung speichern</button><button class="btn" id="bo" type="button">Sicherung laden</button><input id="bl" type="file" accept=".json,application/json" hidden></div>
 <p id="bm" class="sub" aria-live="polite" style="margin:8px 0 0"></p></details>
+<details id="of"><summary>Offline-Vorrat</summary>
+<p class="sub" style="margin-top:8px">Damit die Karte ohne Internet startet, legt sie einen Vorrat im Gerät an: die Seite selbst, Leaflet und das Relief. Teile der Straßenkarte, die du dir online angesehen hast, werden zusätzlich gemerkt. Deine Orte liegen ohnehin im Gerät und lassen sich offline bearbeiten. Im WLAN lädt die Karte das Relief von selbst nach.</p>
+<p id="ofs" class="sub" aria-live="polite">Wird geprüft …</p>
+<div class="edit"><button class="btn" id="ofl" type="button">Relief jetzt für offline laden (ca. 26 MB)</button></div>
+<p id="ofm" class="sub" aria-live="polite" style="margin:8px 0 0"></p></details>
 <details id="nd"><summary>Eigenen Ort hinzufügen</summary>
 <form id="nf">
 <p id="nll" hidden></p>
@@ -645,5 +652,46 @@ $("gh").onclick=function(e){e.preventDefault();
   geoErr,{enableHighAccuracy:true,maximumAge:10000,timeout:20000})};
 map.on("contextmenu",function(e){var t=Date.now();if(t-lastCtx<800)return;lastCtx=t;
  if(edit&&sel>=0)return;setPend(e.latlng.lat,e.latlng.lng,0)});
+
+var RCACHE="karte-relief-v1",ECACHE="karte-ext-v1",RL=null,ofBusy=false;
+function setNet(){var b=$("net");b.textContent=navigator.onLine?"● online":"● offline";b.className="net "+(navigator.onLine?"on":"off")}
+addEventListener("online",setNet);addEventListener("offline",setNet);setNet();
+var swOK=("serviceWorker" in navigator)&&!!window.caches&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1");
+function mb(x){return (x/1048576).toFixed(x<10485760?1:0).replace(".",",")+" MB"}
+function reliefList(){return RL?Promise.resolve(RL):fetch("relief_tiles.json").then(function(r){return r.json()}).then(function(j){RL=j;return j})}
+function ofStatus(){
+ if(!swOK){$("ofs").textContent="Ein Offline-Vorrat ist nur möglich, wenn du die Karte über ihre Internetadresse (https) öffnest.";$("ofl").hidden=true;return}
+ var st=navigator.storage||{};
+ Promise.all([reliefList().catch(function(){return[]}),caches.open(RCACHE).then(function(c){return c.keys()}),caches.open(ECACHE).then(function(c){return c.keys()}),
+  st.estimate?st.estimate().catch(function(){return null}):null,st.persisted?st.persisted().catch(function(){return false}):false,navigator.serviceWorker.getRegistration()])
+ .then(function(r){var tot=r[0].length,have=r[1].length,ext=r[2].length,est=r[3],per=r[4],reg=r[5],L=[];
+  L.push(reg&&reg.active?"✅ Seite und Leaflet: offline verfügbar":"⏳ Seite und Leaflet: werden eingerichtet …");
+  L.push((tot&&have>=tot?"✅":"⬜")+" Relief: "+Math.min(have,tot||have)+" von "+tot+" Kacheln");
+  L.push("🗺️ Straßenkarte: "+ext+" Kacheln aus angesehenen Bereichen");
+  if(est&&est.quota)L.push("💾 Belegt: "+mb(est.usage||0)+" von etwa "+mb(est.quota));
+  L.push(per?"🔒 Vorrat ist vor automatischem Löschen geschützt":"⚠️ Der Browser darf den Vorrat bei Platzmangel löschen");
+  $("ofs").innerHTML=L.map(esc).join("<br>");$("ofl").hidden=tot>0&&have>=tot})}
+function loadRelief(){
+ if(ofBusy||!swOK)return;ofBusy=true;
+ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
+ Promise.all([reliefList(),caches.open(RCACHE)]).then(function(r){var list=r[0],c=r[1];
+  return c.keys().then(function(ks){
+   var have={};ks.forEach(function(k){var t=k.url.split("/relief_tiles/")[1];if(t)have[t]=1});
+   var todo=list.filter(function(u){return !have[u.split("relief_tiles/")[1]]}),done=0,fail=0,i=0;
+   if(!todo.length){$("ofm").textContent="Das Relief ist schon vollständig offline verfügbar.";return}
+   function next(){if(i>=todo.length)return Promise.resolve();var u=todo[i++];
+    return c.add(u).catch(function(){fail++}).then(function(){done++;
+     if(done%20===0||done===todo.length)$("ofm").textContent="Relief wird geladen: "+done+" von "+todo.length+(fail?" ("+fail+" fehlgeschlagen)":"");return next()})}
+   return Promise.all([next(),next(),next(),next(),next(),next()]).then(function(){
+    $("ofm").textContent=fail?fail+" Kacheln konnten nicht geladen werden. Versuch es später noch einmal.":"Das Relief ist jetzt vollständig offline verfügbar."})})})
+ .catch(function(){$("ofm").textContent="Laden war nicht möglich. Bist du online?"})
+ .then(function(){ofBusy=false;ofStatus()})}
+$("ofl").onclick=loadRelief;
+$("of").addEventListener("toggle",function(){if(this.open)ofStatus()});
+if(swOK){
+ navigator.serviceWorker.register("sw.js").catch(function(){});
+ navigator.serviceWorker.ready.then(function(){ofStatus();
+  var cn=navigator.connection;if(navigator.onLine&&cn&&(cn.type==="wifi"||cn.type==="ethernet")&&!cn.saveData)loadRelief()})}
+ofStatus();
 updateRestore();exportPos();draw();
 </script><div id="toast" class="toast" role="status" hidden></div></body></html>
