@@ -1,9 +1,9 @@
-// Ressourcenkarte Münnerstadt – Service Worker (Prototyp 0.6)
+// Ressourcenkarte Münnerstadt – Service Worker (Prototyp 0.7)
 // Hält Seite, Leaflet und Relief als Vorrat im Gerät, damit die Karte ohne Netz startet.
-var V="karte-v0.6";
-var RELIEF="karte-relief-v1",EXT="karte-ext-v1",EXT_MAX=4000;
+var V="karte-v0.7";
+var RELIEF="karte-relief-v1",BASE="karte-base-v1",EXT="karte-ext-v1",EXT_MAX=4000;
 var CORE=["./","index.html","leaflet.js","leaflet.css","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png",
- "images/layers.png","images/layers-2x.png","images/marker-icon.png","images/marker-icon-2x.png","images/marker-shadow.png","relief_tiles.json"];
+ "images/layers.png","images/layers-2x.png","images/marker-icon.png","images/marker-icon-2x.png","images/marker-shadow.png","relief_tiles.json","basemap_tiles.json"];
 var TILEHOSTS=["server.arcgisonline.com","tile.openstreetmap.org","tile.opentopomap.org","a.tile.opentopomap.org","b.tile.opentopomap.org","c.tile.opentopomap.org"];
 
 self.addEventListener("install",function(e){
@@ -42,6 +42,7 @@ self.addEventListener("fetch",function(e){
  var u=new URL(req.url);
  if(u.origin===self.location.origin){
   if(u.pathname.indexOf("/relief_tiles/")>-1)return e.respondWith(cacheFirst(req,RELIEF));
+  if(u.pathname.indexOf("/basemap_tiles/")>-1)return e.respondWith(cacheFirst(req,BASE));
   if(req.mode==="navigate"||/\/(index\.html)?$/.test(u.pathname))return e.respondWith(pageNetworkFirst(req));
   return e.respondWith(cacheFirst(req,V));
  }
