@@ -32,6 +32,7 @@ h1{font-size:clamp(1.6rem,4vw,2.3rem);margin:0 0 4px;line-height:1.15}
 @media(max-width:800px){.grid{grid-template-columns:1fr}}
 .map{background:var(--land);border:1px solid var(--line);border-radius:6px;overflow:hidden}
 svg{display:block;width:100%;height:auto}
+.leaflet-overlay-pane svg,.leaflet-marker-pane svg.leaflet-zoom-animated{width:auto;height:auto;max-width:none}
 .pin{cursor:pointer}
 .pin circle{stroke:var(--bg);stroke-width:2.5}
 .pin.sel circle{stroke:var(--ink);stroke-width:3}
@@ -638,7 +639,7 @@ $("gh").onclick=function(e){e.preventDefault();
  if(!navigator.geolocation){toast("Dieses Gerät kann keinen Standort bestimmen.");return}
  toast("Standort wird bestimmt …");
  navigator.geolocation.getCurrentPosition(function(p){
-   var c=p.coords;if(watchId!==null)showMe(p);
+   var c=p.coords;showMe(p);
    setPend(c.latitude,c.longitude,c.accuracy);
    toast(c.accuracy>50?"Der Standort ist ungenau (± "+Math.round(c.accuracy)+" m). Du kannst ihn später mit „Positionen setzen“ korrigieren.":"")},
   geoErr,{enableHighAccuracy:true,maximumAge:10000,timeout:20000})};
