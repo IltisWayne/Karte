@@ -83,7 +83,7 @@ form input,form select,form textarea{background:var(--bg);border:1.5px solid var
 @media(max-width:800px){#map{height:62vh}.wrap{padding:12px 10px 32px}.sub,.note{font-size:.9rem}.btn{padding:9px 14px}.chip{padding:7px 12px}.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}.list{max-height:none}}
 </style>
 </head><body><div class="wrap">
-<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.8</span> <span id="net" class="net"></span></h1>
+<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.85</span> <span id="net" class="net"></span></h1>
 <div class="mode"><button id="nm" class="nmb" type="button" aria-pressed="false">🟢 Normalbetrieb</button></div>
 <p id="nb" class="nbanner" hidden>🔴 <strong>Notfallmodus:</strong> Die Karte arbeitet nur mit dem Vorrat im Gerät und baut keine Verbindung ins Internet auf. Krisen-Kategorien stehen vorn, die Liste ist nach Entfernung sortiert, sobald ◎ deinen Standort kennt.</p>
 <p class="sub">Was es in Münnerstadt gibt: Läden und Märkte, Vereine und Hilfen, Energie- und Klimaprojekte, Kultur und Bildung.</p>
@@ -97,8 +97,12 @@ form input,form select,form textarea{background:var(--bg);border:1.5px solid var
 <div><div class="panel" id="detail" aria-live="polite"><p class="empty">Wähle einen Punkt oder einen Eintrag in der Liste.</p></div><ul class="list" id="list"></ul></div>
 </div>
 <details id="bk"><summary>Meine Daten sichern und laden</summary>
-<p class="sub" style="margin-top:8px">Deine eigenen Orte, Kategorien, Standorte und Änderungen liegen nur in diesem Browser. Mit der Sicherung speicherst du sie in einer Datei auf deinem Gerät und kannst sie hier oder auf einem anderen Gerät wieder laden. Die Datei enthält auch private Einträge, gib sie nicht weiter.</p>
-<div class="edit"><button class="btn" id="bs" type="button">Sicherung speichern</button><button class="btn" id="bo" type="button">Sicherung laden</button><input id="bl" type="file" accept=".json,application/json" hidden></div>
+<p class="sub" style="margin-top:8px">Deine eigenen Orte, Kategorien, Standorte und Änderungen liegen nur in diesem Browser. Mit der Sicherung speicherst du sie in einer Datei und kannst sie hier oder auf einem anderen Gerät wieder laden. Mit Passwort ist die Datei verschlüsselt. Vergisst du das Passwort, lässt sie sich nicht mehr öffnen.</p>
+<p id="bst" class="sub" style="margin:0 0 8px"></p>
+<form onsubmit="return false" style="margin:0"><label>Passwort für die Sicherung (mind. 8 Zeichen, empfohlen)<input id="bpw" type="password" autocomplete="new-password" maxlength="200"></label></form>
+<div class="edit"><button class="btn" id="bs" type="button">Sicherung speichern</button><button class="btn" id="bsh" type="button" hidden>Sicherung teilen</button><button class="btn" id="bo" type="button">Sicherung laden</button><input id="bl" type="file" accept=".json,application/json" hidden></div>
+<p class="sub" style="margin:12px 0 0">Frühere Stände in diesem Gerät (automatisch, die letzten 12):</p>
+<div class="edit" style="margin-top:4px"><select id="snp" style="max-width:100%"></select><button class="btn" id="snr" type="button">Zurückholen</button></div>
 <p id="bm" class="sub" aria-live="polite" style="margin:8px 0 0"></p></details>
 <details id="of"><summary>Offline-Vorrat</summary>
 <p class="sub" style="margin-top:8px">Damit die Karte ohne Internet startet, legt sie einen Vorrat im Gerät an: die Seite selbst, Leaflet, die Offline-Karte und das Relief. Teile der Online-Karten, die du dir angesehen hast, werden zusätzlich gemerkt. Deine Orte liegen ohnehin im Gerät und lassen sich offline bearbeiten. Im WLAN lädt die Karte den Vorrat von selbst nach.</p>
@@ -466,8 +470,8 @@ R=R.concat(custom);
 function reindex(){R.forEach(function(d,i){d.id=i})}
 reindex();
 R.forEach(function(d){if(d.base&&saved[d.key]){d.lat=saved[d.key][0];d.lon=saved[d.key][1]}});
-function saveOvr(){try{localStorage.setItem(OKEY,JSON.stringify(ovr))}catch(e){}}
-function saveCustom(){try{localStorage.setItem(CKEY,JSON.stringify(R.filter(function(d){return d.custom}).map(function(d){return{n:d.n,k:d.k,o:d.o,t:d.t,u:d.u,p:"",lat:d.lat,lon:d.lon,pub:d.pub?1:0}})))}catch(e){}}
+function saveOvr(){try{localStorage.setItem(OKEY,JSON.stringify(ovr))}catch(e){}noteChange()}
+function saveCustom(){try{localStorage.setItem(CKEY,JSON.stringify(R.filter(function(d){return d.custom}).map(function(d){return{n:d.n,k:d.k,o:d.o,t:d.t,u:d.u,p:"",lat:d.lat,lon:d.lon,pub:d.pub?1:0}})))}catch(e){}noteChange()}
 var on={v:1,s:1,u:1,k:1,w:1},sel=-1,edit=false,chipEls={};
 var map=L.map("map").setView([50.249049,10.194281],15);
 var esriLayer=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Tiles &copy; Esri, OpenStreetMap-Mitwirkende und weitere"});
@@ -492,7 +496,7 @@ function makeChip(k){
  b.onclick=function(){on[k]=!on[k];b.setAttribute("aria-pressed",!!on[k]);sel=-1;draw()};chipEls[k]=b;$("chips").appendChild(b);}
 Object.keys(CATS).forEach(makeChip);
 opt($("ort"),ORTE,true);opt($("no"),ORTE,false);
-function saveCats(){try{localStorage.setItem(CCKEY,JSON.stringify(Object.keys(CATS).filter(function(k){return CATS[k].custom}).map(function(k){return{id:k,n:CATS[k].n,e:CATS[k].e,h:CATS[k].h}})))}catch(e){}}
+function saveCats(){try{localStorage.setItem(CCKEY,JSON.stringify(Object.keys(CATS).filter(function(k){return CATS[k].custom}).map(function(k){return{id:k,n:CATS[k].n,e:CATS[k].e,h:CATS[k].h}})))}catch(e){}noteChange()}
 function fillCats(){
  var cur=$("nk").value;
  $("nk").innerHTML=Object.keys(CATS).map(function(k){return '<option value="'+k+'">'+esc(CATS[k].e)+" "+esc(CATS[k].n)+"</option>"}).join("");
@@ -524,7 +528,7 @@ function exportPos(){var L1=[],L2=[];
  DEL.forEach(function(d){L2.push("GELÖSCHT | "+d.key)});
  var o=$("out");if(o)o.value=L1.concat(L2).join("\n")}
 map.on("click",function(e){
- if(!edit||sel<0)return;var d=R[sel];d.lat=e.latlng.lat;d.lon=e.latlng.lng;if(d.custom)saveCustom();else{saved[d.key]=[d.lat,d.lon];try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(x){}}exportPos();draw();});
+ if(!edit||sel<0)return;var d=R[sel];d.lat=e.latlng.lat;d.lon=e.latlng.lng;if(d.custom)saveCustom();else{saved[d.key]=[d.lat,d.lon];try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(x){}noteChange()}exportPos();draw();});
 $("eb").onclick=function(){edit=!edit;this.setAttribute("aria-pressed",edit);hint()};
 function hint(){$("hint").textContent=edit?(sel<0?"Wähle rechts einen Eintrag, dann klicke auf die Karte.":"Klicke jetzt auf die Karte, um „"+R[sel].n+"“ zu setzen."):""}
 function draw(){
@@ -601,29 +605,74 @@ $("cf").onsubmit=function(e){e.preventDefault();
  CATS[id]={n:n,e:em,h:$("cc").value,custom:true};saveCats();makeChip(id);fillCats();
  $("nk").value=id;this.reset();$("cd").open=false;exportPos();draw();};
 function num(x){return typeof x==="number"&&isFinite(x)}
-$("bs").onclick=function(){
- var data={v:1,saved:saved,ovr:ovr,
-  custom:R.filter(function(d){return d.custom}).map(function(d){return{n:d.n,k:d.k,o:d.o,t:d.t,u:d.u,p:"",lat:d.lat,lon:d.lon,pub:d.pub?1:0}}),
-  cats:Object.keys(CATS).filter(function(k){return CATS[k].custom}).map(function(k){return{id:k,n:CATS[k].n,e:CATS[k].e,h:CATS[k].h}})};
- var b=new Blob([JSON.stringify(data,null,1)],{type:"application/json"}),a=document.createElement("a");
- a.href=URL.createObjectURL(b);a.download="ressourcenkarte-sicherung-"+new Date().toISOString().slice(0,10)+".json";
+var MKEY="muennerstadt-meta-v1",SKEY="muennerstadt-snap-v1",meta={last:0,ch:0},snapT=null;
+try{meta=Object.assign(meta,JSON.parse(localStorage.getItem(MKEY)||"{}"))}catch(e){}
+function saveMeta(){try{localStorage.setItem(MKEY,JSON.stringify(meta))}catch(e){}}
+function collect(){return{v:1,saved:saved,ovr:ovr,
+ custom:R.filter(function(d){return d.custom}).map(function(d){return{n:d.n,k:d.k,o:d.o,t:d.t,u:d.u,p:"",lat:d.lat,lon:d.lon,pub:d.pub?1:0}}),
+ cats:Object.keys(CATS).filter(function(k){return CATS[k].custom}).map(function(k){return{id:k,n:CATS[k].n,e:CATS[k].e,h:CATS[k].h}})}}
+function getSnaps(){try{return JSON.parse(localStorage.getItem(SKEY)||"[]")}catch(e){return[]}}
+function snapshot(){var s=getSnaps(),d=JSON.stringify(collect());
+ if(s.length&&JSON.stringify(s[s.length-1].d)===d)return;
+ s.push({t:Date.now(),d:JSON.parse(d)});while(s.length>12)s.shift();
+ try{localStorage.setItem(SKEY,JSON.stringify(s))}catch(e){s.splice(0,6);try{localStorage.setItem(SKEY,JSON.stringify(s))}catch(x){}}
+ fillSnaps()}
+function noteChange(){meta.ch=(meta.ch||0)+1;saveMeta();clearTimeout(snapT);snapT=setTimeout(snapshot,2000);if($("bst"))bStatus()}
+function ago(t){var m=Math.round((Date.now()-t)/60000);if(m<2)return"gerade eben";if(m<60)return"vor "+m+" Minuten";var h=Math.round(m/60);if(h<24)return"vor "+h+" Stunden";var d=Math.round(h/24);return d===1?"gestern":"vor "+d+" Tagen"}
+function bStatus(){$("bst").textContent=(meta.last?"Letzte Sicherung: "+ago(meta.last)+".":"Du hast noch keine Sicherung gespeichert.")+(meta.ch?" Seitdem "+meta.ch+" Änderung"+(meta.ch===1?"":"en")+".":" Seitdem keine Änderungen.")}
+function fillSnaps(){var s=getSnaps(),el=$("snp");if(!el)return;
+ el.innerHTML=s.length?s.slice().reverse().map(function(x,i){var d=new Date(x.t);return '<option value="'+(s.length-1-i)+'">'+d.toLocaleDateString("de-DE")+" "+d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" · "+x.d.custom.length+" eigene Orte</option>"}).join(""):"<option value=\"\">noch keine</option>";
+ $("snr").disabled=!s.length}
+function applyData(j){
+ var sv={};Object.keys(j.saved||{}).forEach(function(k){var a=j.saved[k];if(Array.isArray(a)&&num(a[0])&&num(a[1]))sv[k]=[a[0],a[1]]});
+ var cu=(j.custom||[]).filter(function(c){return c&&typeof c.n==="string"&&typeof c.k==="string"}).map(function(c){return{n:c.n.slice(0,80),k:c.k,o:String(c.o||"").slice(0,60),t:String(c.t||"").slice(0,400),u:safeUrl(c.u),p:"",lat:num(c.lat)?c.lat:null,lon:num(c.lon)?c.lon:null,pub:c.pub?1:0}});
+ var ca=(j.cats||[]).filter(function(c){return c&&typeof c.id==="string"&&typeof c.n==="string"}).map(function(c){return{id:c.id.replace(/\W/g,"").slice(0,20),n:c.n.slice(0,40),e:Array.from(String(c.e||"")).slice(0,8).join(""),h:/^#[0-9a-f]{6}$/i.test(c.h)?c.h:"#7a5c2e"}});
+ var ov={};Object.keys(j.ovr||{}).forEach(function(k){var o=j.ovr[k];if(o&&o.del)ov[k]={del:true};else if(o&&typeof o.n==="string")ov[k]={n:o.n.slice(0,80),k:String(o.k),o:String(o.o||""),t:String(o.t||"").slice(0,400),u:safeUrl(o.u)}});
+ if(!confirm("Die Daten in diesem Browser werden ersetzt ("+cu.length+" eigene Orte, "+ca.length+" Kategorien). Der jetzige Stand bleibt unter „Frühere Stände“ erhalten. Fortfahren?"))return false;
+ snapshot();
+ try{localStorage.setItem(KEY,JSON.stringify(sv));localStorage.setItem(CKEY,JSON.stringify(cu));localStorage.setItem(CCKEY,JSON.stringify(ca));localStorage.setItem(OKEY,JSON.stringify(ov))}
+ catch(e){$("bm").textContent="Speichern im Browser war nicht möglich.";return false}
+ location.reload();return true}
+function b64(u8){var s="";for(var i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)}
+function unb64(t){var s=atob(t),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+function pwKey(pw,salt,iter){return crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]).then(function(k){
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:iter,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])})}
+function encrypt(obj,pw){var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),iter=310000;
+ return pwKey(pw,salt,iter).then(function(k){return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,new TextEncoder().encode(JSON.stringify(obj)))})
+ .then(function(ct){return{v:1,enc:"AES-GCM",kdf:"PBKDF2-SHA256",iter:iter,salt:b64(salt),iv:b64(iv),data:b64(new Uint8Array(ct))}})}
+function decrypt(j,pw){return pwKey(pw,unb64(j.salt),j.iter).then(function(k){return crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(j.iv)},k,unb64(j.data))})
+ .then(function(pt){return JSON.parse(new TextDecoder().decode(pt))})}
+var lastFile=null;
+function makeBackup(){
+ var pw=$("bpw").value,data=collect();
+ if(pw&&pw.length<8){$("bm").textContent="Das Passwort braucht mindestens 8 Zeichen.";return Promise.resolve(null)}
+ if(!pw&&!confirm("Ohne Passwort kann jeder, der die Datei bekommt, deine privaten Orte lesen. Trotzdem unverschlüsselt speichern?"))return Promise.resolve(null);
+ return (pw&&window.crypto&&crypto.subtle?encrypt(data,pw):Promise.resolve(data)).then(function(out){
+  var name="ressourcenkarte-sicherung-"+new Date().toISOString().slice(0,10)+(out.enc?"-verschluesselt":"")+".json";
+  meta.last=Date.now();meta.ch=0;saveMeta();bStatus();
+  return{file:new File([JSON.stringify(out,null,1)],name,{type:"application/json"}),n:data.custom.length,enc:!!out.enc}})}
+$("bs").onclick=function(){makeBackup().then(function(r){if(!r)return;
+ var a=document.createElement("a");a.href=URL.createObjectURL(r.file);a.download=r.file.name;
  document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
- $("bm").textContent="Sicherung gespeichert ("+data.custom.length+" eigene Orte). Bewahre die Datei sicher auf.";};
+ $("bm").textContent="Sicherung gespeichert ("+r.n+" eigene Orte, "+(r.enc?"mit Passwort verschlüsselt":"unverschlüsselt")+")."+(r.enc?" Ohne das Passwort lässt sie sich nicht mehr öffnen.":"")}).catch(function(){$("bm").textContent="Die Sicherung ist fehlgeschlagen."})};
+(function(){try{var t=new File(["{}"],"t.json",{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[t]}))$("bsh").hidden=false}catch(e){}})();
+$("bsh").onclick=function(){makeBackup().then(function(r){if(!r)return;
+ return navigator.share({files:[r.file],title:"Ressourcenkarte-Sicherung"}).then(function(){$("bm").textContent="Sicherung geteilt ("+(r.enc?"verschlüsselt":"unverschlüsselt")+")."})}).catch(function(e){if(!e||e.name!=="AbortError")$("bm").textContent="Teilen war nicht möglich. Nutze „Sicherung speichern“."})};
 $("bo").onclick=function(){$("bl").click()};
 $("bl").onchange=function(){
  var f=this.files[0],inp=this;if(!f)return;var r=new FileReader();
- r.onload=function(){
-  var j;try{j=JSON.parse(r.result)}catch(e){$("bm").textContent="Die Datei konnte nicht gelesen werden.";inp.value="";return}
-  if(!j||j.v!==1){$("bm").textContent="Das ist keine Sicherung dieser Karte.";inp.value="";return}
-  var sv={};Object.keys(j.saved||{}).forEach(function(k){var a=j.saved[k];if(Array.isArray(a)&&num(a[0])&&num(a[1]))sv[k]=[a[0],a[1]]});
-  var cu=(j.custom||[]).filter(function(c){return c&&typeof c.n==="string"&&typeof c.k==="string"}).map(function(c){return{n:c.n.slice(0,80),k:c.k,o:String(c.o||"").slice(0,60),t:String(c.t||"").slice(0,400),u:safeUrl(c.u),p:"",lat:num(c.lat)?c.lat:null,lon:num(c.lon)?c.lon:null,pub:c.pub?1:0}});
-  var ca=(j.cats||[]).filter(function(c){return c&&typeof c.id==="string"&&typeof c.n==="string"}).map(function(c){return{id:c.id.replace(/\W/g,"").slice(0,20),n:c.n.slice(0,40),e:Array.from(String(c.e||"")).slice(0,8).join(""),h:/^#[0-9a-f]{6}$/i.test(c.h)?c.h:"#7a5c2e"}});
-  var ov={};Object.keys(j.ovr||{}).forEach(function(k){var o=j.ovr[k];if(o&&o.del)ov[k]={del:true};else if(o&&typeof o.n==="string")ov[k]={n:o.n.slice(0,80),k:String(o.k),o:String(o.o||""),t:String(o.t||"").slice(0,400),u:safeUrl(o.u)}});
-  if(!confirm("Die Daten in diesem Browser werden durch die Sicherung ersetzt ("+cu.length+" eigene Orte, "+ca.length+" Kategorien). Fortfahren?")){inp.value="";return}
-  try{localStorage.setItem(KEY,JSON.stringify(sv));localStorage.setItem(CKEY,JSON.stringify(cu));localStorage.setItem(CCKEY,JSON.stringify(ca));localStorage.setItem(OKEY,JSON.stringify(ov))}
-  catch(e){$("bm").textContent="Speichern im Browser war nicht möglich.";return}
-  location.reload()};
+ r.onload=function(){inp.value="";
+  var j;try{j=JSON.parse(r.result)}catch(e){$("bm").textContent="Die Datei konnte nicht gelesen werden.";return}
+  if(!j||j.v!==1){$("bm").textContent="Das ist keine Sicherung dieser Karte.";return}
+  if(j.enc){var pw=$("bpw").value||prompt("Diese Sicherung ist verschlüsselt. Passwort:");if(!pw)return;
+   decrypt(j,pw).then(function(d){if(!d||d.v!==1)throw 0;applyData(d)}).catch(function(){$("bm").textContent="Das Passwort ist falsch oder die Datei ist beschädigt."});return}
+  applyData(j)};
  r.readAsText(f)};
+$("snr").onclick=function(){var s=getSnaps(),i=$("snp").value;if(i===""||!s[i])return;applyData(s[i].d)};
+fillSnaps();bStatus();if(!getSnaps().length)snapshot();
+setTimeout(function(){var d=(Date.now()-(meta.last||0))/864e5;
+ if(meta.ch>0&&(meta.last?d>7:meta.ch>=5))toast("💾 "+(meta.last?"Deine letzte Sicherung ist "+Math.floor(d)+" Tage alt.":"Du hast noch keine Sicherung.")+" Unter „Meine Daten sichern und laden“ geht das schnell.")},2500);
+
 $("cpre").onclick=function(){
  var P=[["pw","💧","Wasser","#2f6fb0"],["pv","🥫","Vorrat und Lebensmittel","#7a8f2f"],["pm","🩺","Medizin und Erste Hilfe","#c0392b"],["pu","🏠","Unterkunft und Schutz","#7a5c2e"],["pk","📡","Information und Kommunikation","#6b5b95"],["pt","🧭","Treffpunkte und Fluchtwege","#c0762b"],["pg","🔧","Material und Werkzeug","#555e66"],["pe","⛽","Treibstoff und Strom","#2f7a86"]],n=0;
  P.forEach(function(x){if(CATS[x[0]])return;CATS[x[0]]={n:x[2],e:x[1],h:x[3],custom:true};makeChip(x[0]);n++});
