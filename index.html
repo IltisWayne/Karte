@@ -85,10 +85,19 @@ form input,form select,form textarea{background:var(--bg);border:1.5px solid var
 .qbar b{display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--col) var(--w),var(--line) var(--w))}
 .qbadges{display:flex;flex-wrap:wrap;gap:6px}.qb{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.88rem;opacity:.55}.qb.on{opacity:1;border-color:var(--c2);background:var(--land)}
 .qb small{color:var(--muted)}
+#printArea{display:none}
+body.printing #printArea{display:block;margin-top:16px}
+body.printing .wrap>*:not(.grid):not(h1){display:none!important}
+body.printing .grid{display:block}body.printing .grid>div:last-child,body.printing .edit,body.printing .mode{display:none!important}
+body.printing #map{height:640px}
+.prt{border-collapse:collapse;width:100%;font-size:11px}.prt td,.prt th{border:1px solid #999;padding:3px 5px;vertical-align:top;text-align:left}
+.prc td{background:#eee;font-weight:bold}.prbox{border:2px solid #c0392b;padding:6px 10px;margin:0 0 12px;break-inside:avoid}.prbox h3{margin:0 0 6px}
+@media print{body{background:#fff;color:#000;font-size:11px}.wrap{max-width:none;padding:0}.leaflet-control-container .leaflet-top,.toast{display:none!important}
+ body.printing #map{height:16cm;border:1px solid #000;break-after:page}.prl tr{break-inside:avoid}h1 .net,h1 .ver{display:none}}
 @media(max-width:800px){#map{height:62vh}.wrap{padding:12px 10px 32px}.sub,.note{font-size:.9rem}.btn{padding:9px 14px}.chip{padding:7px 12px}.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}.list{max-height:none}}
 </style>
 </head><body><div class="wrap">
-<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.9</span> <span id="net" class="net"></span></h1>
+<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.95</span> <span id="net" class="net"></span></h1>
 <div class="mode"><button id="nm" class="nmb" type="button" aria-pressed="false">🟢 Normalbetrieb</button></div>
 <p id="nb" class="nbanner" hidden>🔴 <strong>Notfallmodus:</strong> Die Karte arbeitet nur mit dem Vorrat im Gerät und baut keine Verbindung ins Internet auf. Krisen-Kategorien stehen vorn, die Liste ist nach Entfernung sortiert, sobald ◎ deinen Standort kennt.</p>
 <p class="sub">Was es in Münnerstadt gibt: Läden und Märkte, Vereine und Hilfen, Energie- und Klimaprojekte, Kultur und Bildung.</p>
@@ -106,6 +115,13 @@ form input,form select,form textarea{background:var(--bg);border:1.5px solid var
 <div class="edit"><select id="qc" aria-label="Kategorie für Aufträge"></select><button class="go" type="button" id="qn">Nächsten Auftrag vorschlagen</button><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="qa"> Alle offenen auf der Karte</label></div>
 <div id="qcur" class="panel" style="margin-top:10px" hidden></div>
 <div id="qprog" style="margin-top:10px"></div></details>
+<details id="pd"><summary>🖨️ Drucken</summary>
+<p class="sub" style="margin-top:8px">Druckt die Karte mit nummerierten Pins und eine Liste der Orte mit Koordinaten. Es gelten die Filter oben (Kategorien, Ortsteil, Suche). Am Handy kannst du im Druckdialog „Als PDF speichern“ wählen.</p>
+<div class="edit" style="flex-direction:column;align-items:flex-start;gap:4px">
+<label><input type="checkbox" id="prp" checked> Private Orte mitdrucken</label>
+<label><input type="checkbox" id="prn" checked> Notfallblatt mit Notrufnummern</label>
+<label><input type="checkbox" id="prfit" checked> Karte auf alle gedruckten Orte ausrichten</label></div>
+<div class="edit"><button class="go" type="button" id="prb">Druckansicht öffnen</button><span id="prm" class="sub" style="margin:0"></span></div></details>
 <details id="bk"><summary>Meine Daten sichern und laden</summary>
 <p class="sub" style="margin-top:8px">Deine eigenen Orte, Kategorien, Standorte und Änderungen liegen nur in diesem Browser. Mit der Sicherung speicherst du sie in einer Datei und kannst sie hier oder auf einem anderen Gerät wieder laden. Mit Passwort ist die Datei verschlüsselt. Vergisst du das Passwort, lässt sie sich nicht mehr öffnen.</p>
 <p id="bst" class="sub" style="margin:0 0 8px"></p>
@@ -523,7 +539,7 @@ fillCats();
 $("q").oninput=$("ort").onchange=function(){sel=-1;draw()};
 function pinIcon(d){var c=CATS[d.k],on=d.id===sel;
  return L.divIcon({className:"pin"+(on?" sel":""),iconSize:[30,40],iconAnchor:[15,40],
-  html:'<svg viewBox="0 0 30 40" width="30" height="40" aria-hidden="true"><path d="M15 1C7 1 1 7 1 15c0 10.5 14 24 14 24s14-13.5 14-24C29 7 23 1 15 1z" fill="'+c.h+'" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="10" fill="#fff" fill-opacity=".92"/></svg><span>'+esc(c.e)+'</span>'+(d.custom&&!d.pub?'<b class="lk">🔒</b>':'')});}
+  html:'<svg viewBox="0 0 30 40" width="30" height="40" aria-hidden="true"><path d="M15 1C7 1 1 7 1 15c0 10.5 14 24 14 24s14-13.5 14-24C29 7 23 1 15 1z" fill="'+c.h+'" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="10" fill="#fff" fill-opacity=".92"/></svg><span>'+(printing&&d.pn?'<b style="font-size:12px">'+d.pn+'</b>':esc(c.e))+'</span>'+(d.custom&&!d.pub&&!printing?'<b class="lk">🔒</b>':'')});}
 function vis(){var q=$("q").value.trim().toLowerCase(),o=$("ort").value;
  var r=R.filter(function(d){return on[d.k]&&(!o||d.o===o)&&(!q||(d.n+" "+d.t+" "+d.o).toLowerCase().indexOf(q)>-1)});
  if(typeof notfall!=="undefined"&&notfall)r.sort(function(a,b){return crRank(a)-crRank(b)||dFix(a)-dFix(b)});
@@ -826,6 +842,33 @@ $("nm").onclick=function(){
   if((b.have<b.tot||rl.have<rl.tot)&&!confirm("Der Offline-Vorrat ist noch nicht vollständig (Karte "+b.have+" von "+b.tot+", Relief "+rl.have+" von "+rl.tot+" Kacheln). Lade ihn zuerst unter „Offline-Vorrat“. Trotzdem jetzt umschalten?"))return;
   setMode(true)}).catch(function(){setMode(true)})};
 applyMode(true);
+var printing=false;
+function prSel(){var v=vis();if(!$("prp").checked)v=v.filter(function(d){return !(d.custom&&!d.pub)});
+ return v.slice().sort(function(a,b){var ka=Object.keys(CATS).indexOf(a.k),kb=Object.keys(CATS).indexOf(b.k);if(notfall){ka=crRank(a)*100+ka;kb=crRank(b)*100+kb}return ka-kb||(a.n>b.n?1:-1)})}
+function prBuild(list){var h='<h2>Ressourcenkarte Münnerstadt</h2><p class="sub">Stand: '+new Date().toLocaleDateString("de-DE")+' · '+list.length+' Orte · Koordinaten in Grad (WGS84, Breite, Länge)</p>';
+ if($("prn").checked){
+  var tp=list.filter(function(d){return d.k==="pt"});
+  h+='<div class="prbox"><h3>Notfallblatt</h3><table class="prt"><tr><td><b>112</b></td><td>Feuerwehr und Rettungsdienst (europaweit)</td></tr><tr><td><b>110</b></td><td>Polizei</td></tr><tr><td><b>116 117</b></td><td>Ärztlicher Bereitschaftsdienst</td></tr><tr><td><b>089 19240</b></td><td>Giftnotruf München</td></tr></table>'+
+  '<p><b>Bei Stromausfall:</b> Radio mit Batterie oder Kurbel, Warn-App NINA solange das Netz geht, Sirenensignale beachten.</p>'+
+  (tp.length?'<p><b>Treffpunkte und Wege:</b> '+tp.map(function(d){return "["+d.pn+"] "+esc(d.n)}).join(", ")+'</p>':'<p><b>Treffpunkte:</b> ____________________________________________</p>')+
+  '<p><b>Wichtige Kontakte:</b><br>______________________________ &nbsp; ______________________________<br>______________________________ &nbsp; ______________________________</p></div>'}
+ var cur="";h+='<table class="prt prl"><thead><tr><th>Nr.</th><th>Ort</th><th>Ortsteil</th><th>Beschreibung</th><th>Koordinaten</th></tr></thead><tbody>';
+ list.forEach(function(d){var c=CATS[d.k];if(d.k!==cur){cur=d.k;h+='<tr class="prc"><td colspan="5">'+esc(c.e+" "+c.n)+'</td></tr>'}
+  h+='<tr><td><b>'+d.pn+'</b></td><td>'+esc(d.n)+(d.custom&&!d.pub?" 🔒":"")+'</td><td>'+esc(d.o||"")+'</td><td>'+esc(d.t||"")+'</td><td style="white-space:nowrap">'+(d.lat!=null?d.lat.toFixed(5)+", "+d.lon.toFixed(5):"—")+'</td></tr>'});
+ $("printArea").innerHTML=h+'</tbody></table><p class="sub">Karte: © OpenStreetMap-Mitwirkende (ODbL). Gelände: © Bayerische Vermessungsverwaltung. Private Einträge 🔒 – Ausdruck sicher aufbewahren.</p>'}
+function prStart(){
+ var list=prSel();R.forEach(function(d){d.pn=null});list.forEach(function(d,i){d.pn=i+1});
+ printing=true;document.body.classList.add("printing");prBuild(list);
+ var wasDark=document.documentElement.getAttribute("data-theme");document.documentElement.setAttribute("data-theme","light");document.body.dataset.wasDark=wasDark||"";
+ sel=-1;draw();map.invalidateSize();
+ if($("prfit").checked){var pts=list.filter(function(d){return d.lat!=null}).map(function(d){return[d.lat,d.lon]});if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:16})}
+ $("prm").textContent="Druckansicht wird vorbereitet …";
+ setTimeout(function(){window.print()},1500)}
+function prEnd(){if(!printing)return;printing=false;document.body.classList.remove("printing");R.forEach(function(d){d.pn=null});
+ var w=document.body.dataset.wasDark;if(w)document.documentElement.setAttribute("data-theme",w);else document.documentElement.removeAttribute("data-theme");
+ $("printArea").innerHTML="";draw();setTimeout(function(){map.invalidateSize()},50);$("prm").textContent=""}
+addEventListener("afterprint",prEnd);
+$("prb").onclick=prStart;
 var QKEY="muennerstadt-quest-v1",QS={done:{},skip:{}},QL=null,qCur=null,qLayer=L.layerGroup().addTo(map),qAllLayer=L.layerGroup();
 try{QS=Object.assign(QS,JSON.parse(localStorage.getItem(QKEY)||"{}"))}catch(e){}
 var QCATS=["pw","pm","pu","pt","pv","pe","pg","pk"];
@@ -907,4 +950,4 @@ $("qc").innerHTML='<option value="">Alle Kategorien</option>'+QCATS.map(function
 $("qn").onclick=qSuggest;$("gq").onclick=function(e){e.preventDefault();$("qd").open=true;qSuggest();setTimeout(function(){$("qcur").scrollIntoView({behavior:"smooth",block:"center"})},300)};$("qa").onchange=qAll;
 qLoad().then(qProgress).catch(function(){$("qsum").textContent="offline nicht geladen"});
 updateRestore();exportPos();draw();
-</script><div id="toast" class="toast" role="status" hidden></div></body></html>
+</script><div id="printArea"></div><div id="toast" class="toast" role="status" hidden></div></body></html>
