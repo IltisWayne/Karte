@@ -1,5 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://tile.opentopomap.org https://*.tile.opentopomap.org; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ressourcenkarte Münnerstadt</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -97,7 +99,7 @@ body.printing #map{height:640px}
 @media(max-width:800px){#map{height:62vh}.wrap{padding:12px 10px 32px}.sub,.note{font-size:.9rem}.btn{padding:9px 14px}.chip{padding:7px 12px}.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}.list{max-height:none}}
 </style>
 </head><body><div class="wrap">
-<h1>Ressourcenkarte Münnerstadt <span class="ver">Prototyp 0.95</span> <span id="net" class="net"></span></h1>
+<h1>Ressourcenkarte Münnerstadt <span class="ver">Version 1.0</span> <span id="net" class="net"></span></h1>
 <div class="mode"><button id="nm" class="nmb" type="button" aria-pressed="false">🟢 Normalbetrieb</button></div>
 <p id="nb" class="nbanner" hidden>🔴 <strong>Notfallmodus:</strong> Die Karte arbeitet nur mit dem Vorrat im Gerät und baut keine Verbindung ins Internet auf. Krisen-Kategorien stehen vorn, die Liste ist nach Entfernung sortiert, sobald ◎ deinen Standort kennt.</p>
 <p class="sub">Was es in Münnerstadt gibt: Läden und Märkte, Vereine und Hilfen, Energie- und Klimaprojekte, Kultur und Bildung.</p>
@@ -496,8 +498,8 @@ R=R.concat(custom);
 function reindex(){R.forEach(function(d,i){d.id=i})}
 reindex();
 R.forEach(function(d){if(d.base&&saved[d.key]){d.lat=saved[d.key][0];d.lon=saved[d.key][1]}});
-function saveOvr(){try{localStorage.setItem(OKEY,JSON.stringify(ovr))}catch(e){}noteChange()}
-function saveCustom(){try{localStorage.setItem(CKEY,JSON.stringify(R.filter(function(d){return d.custom}).map(function(d){return{n:d.n,k:d.k,o:d.o,t:d.t,u:d.u,p:"",lat:d.lat,lon:d.lon,pub:d.pub?1:0}})))}catch(e){}noteChange()}
+function saveOvr(){try{localStorage.setItem(OKEY,JSON.stringify(ovr))}catch(e){storeFail()}noteChange()}
+function saveCustom(){try{localStorage.setItem(CKEY,JSON.stringify(R.filter(function(d){return d.custom}).map(function(d){return{n:d.n,k:d.k,o:d.o,t:d.t,u:d.u,p:"",lat:d.lat,lon:d.lon,pub:d.pub?1:0}})))}catch(e){storeFail()}noteChange()}
 var on={v:1,s:1,u:1,k:1,w:1},sel=-1,edit=false,chipEls={};
 var map=L.map("map").setView([50.249049,10.194281],15);
 var esriLayer=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Tiles &copy; Esri, OpenStreetMap-Mitwirkende und weitere"});
@@ -522,10 +524,10 @@ function makeChip(k){
  b.onclick=function(){on[k]=!on[k];b.setAttribute("aria-pressed",!!on[k]);sel=-1;draw()};chipEls[k]=b;$("chips").appendChild(b);}
 Object.keys(CATS).forEach(makeChip);
 opt($("ort"),ORTE,true);opt($("no"),ORTE,false);
-function saveCats(){try{localStorage.setItem(CCKEY,JSON.stringify(Object.keys(CATS).filter(function(k){return CATS[k].custom}).map(function(k){return{id:k,n:CATS[k].n,e:CATS[k].e,h:CATS[k].h}})))}catch(e){}noteChange()}
+function saveCats(){try{localStorage.setItem(CCKEY,JSON.stringify(Object.keys(CATS).filter(function(k){return CATS[k].custom}).map(function(k){return{id:k,n:CATS[k].n,e:CATS[k].e,h:CATS[k].h}})))}catch(e){storeFail()}noteChange()}
 function fillCats(){
  var cur=$("nk").value;
- $("nk").innerHTML=Object.keys(CATS).map(function(k){return '<option value="'+k+'">'+esc(CATS[k].e)+" "+esc(CATS[k].n)+"</option>"}).join("");
+ $("nk").innerHTML=Object.keys(CATS).map(function(k){return '<option value="'+esc(k)+'">'+esc(CATS[k].e)+" "+esc(CATS[k].n)+"</option>"}).join("");
  if(cur&&CATS[cur])$("nk").value=cur;
  var l=$("cl");l.innerHTML="";
  Object.keys(CATS).filter(function(k){return CATS[k].custom}).forEach(function(k){
@@ -554,14 +556,14 @@ function exportPos(){var L1=[],L2=[];
  DEL.forEach(function(d){L2.push("GELÖSCHT | "+d.key)});
  var o=$("out");if(o)o.value=L1.concat(L2).join("\n")}
 map.on("click",function(e){
- if(!edit||sel<0)return;var d=R[sel];d.lat=e.latlng.lat;d.lon=e.latlng.lng;if(d.custom)saveCustom();else{saved[d.key]=[d.lat,d.lon];try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(x){}noteChange()}exportPos();draw();});
+ if(!edit||sel<0)return;var d=R[sel];d.lat=e.latlng.lat;d.lon=e.latlng.lng;if(d.custom)saveCustom();else{saved[d.key]=[d.lat,d.lon];try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(x){storeFail()}noteChange()}exportPos();draw();});
 $("eb").onclick=function(){edit=!edit;this.setAttribute("aria-pressed",edit);hint()};
 function hint(){$("hint").textContent=edit?(sel<0?"Wähle rechts einen Eintrag, dann klicke auf die Karte.":"Klicke jetzt auf die Karte, um „"+R[sel].n+"“ zu setzen."):""}
 function draw(){
  var v=vis();layer.clearLayers();
  v.forEach(function(d){if(d.lat==null)return;
   var m=L.marker([d.lat,d.lon],{icon:pinIcon(d),keyboard:true,title:d.n}).addTo(layer);
-  m.bindTooltip(d.n,{direction:"top",offset:[0,-34]});m.on("click",function(){pick(d.id)});});
+  m.bindTooltip(esc(d.n),{direction:"top",offset:[0,-34]});m.on("click",function(){pick(d.id)});});
  var l=$("list");l.innerHTML="";
  if(!v.length)l.innerHTML='<li class="empty">Nichts gefunden.</li>';
  v.forEach(function(d){var li=document.createElement("li"),b=document.createElement("button");
@@ -589,7 +591,7 @@ function optList(list){return list.map(function(o){return "<option>"+esc(o)+"</o
 function openEdit(d){
  var p=$("detail");
  p.innerHTML='<form id="ef" style="display:grid;gap:8px"><label>Name<input id="ef_n" required maxlength="80"></label><label>Kategorie<select id="ef_k"></select></label><label>Ortsteil<select id="ef_o"></select></label><label>Beschreibung<textarea id="ef_t" rows="3" maxlength="400"></textarea></label><label>Link<input id="ef_u" type="text"></label><label id="ef_pl" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ef_p"> Für alle sichtbar vormerken</label><div><button class="go" type="submit">Speichern</button> <button class="btn" type="button" id="ef_c">Abbrechen</button></div></form>';
- $("ef_k").innerHTML=Object.keys(CATS).map(function(k){return '<option value="'+k+'">'+esc(CATS[k].e)+" "+esc(CATS[k].n)+"</option>"}).join("");
+ $("ef_k").innerHTML=Object.keys(CATS).map(function(k){return '<option value="'+esc(k)+'">'+esc(CATS[k].e)+" "+esc(CATS[k].n)+"</option>"}).join("");
  var os=ORTE.slice();if(os.indexOf(d.o)<0)os.push(d.o);$("ef_o").innerHTML=optList(os);
  $("ef_n").value=d.n;$("ef_k").value=d.k;$("ef_o").value=d.o;$("ef_t").value=d.t;$("ef_u").value=d.u||"";if(d.custom)$("ef_p").checked=!!d.pub;else $("ef_pl").remove();
  $("ef_c").onclick=function(){draw()};
@@ -630,6 +632,7 @@ $("cf").onsubmit=function(e){e.preventDefault();
  var id="c"+Date.now().toString(36);
  CATS[id]={n:n,e:em,h:$("cc").value,custom:true};saveCats();makeChip(id);fillCats();
  $("nk").value=id;this.reset();$("cd").open=false;exportPos();draw();};
+function storeFail(){if(typeof toast==="function")toast("⚠️ Speichern im Gerät ist fehlgeschlagen. Ist der Speicher voll? Speichere bitte eine Sicherung.");else alert("Speichern im Gerät ist fehlgeschlagen.")}
 function num(x){return typeof x==="number"&&isFinite(x)}
 var MKEY="muennerstadt-meta-v1",SKEY="muennerstadt-snap-v1",meta={last:0,ch:0},snapT=null;
 try{meta=Object.assign(meta,JSON.parse(localStorage.getItem(MKEY)||"{}"))}catch(e){}
@@ -944,7 +947,7 @@ function qForm(q){var e=$("qcur");
   $("qnx").onclick=qSuggest;toast("+"+pts+" Punkte")}}
 function qAll(){qAllLayer.clearLayers();if(!$("qa").checked){map.removeLayer(qAllLayer);return}
  qLoad().then(function(list){list.forEach(function(q){if(QS.done[q.id])return;var p=QPRESET[q.c];
-  L.circleMarker([q.lat,q.lon],{radius:5,weight:1,color:"#fff",fillColor:p[2],fillOpacity:.7}).bindTooltip(p[0]+" "+q.l+(q.n?": "+q.n:"")).on("click",function(){qShow(q)}).addTo(qAllLayer)});
+  L.circleMarker([q.lat,q.lon],{radius:5,weight:1,color:"#fff",fillColor:p[2],fillOpacity:.7}).bindTooltip(esc(p[0]+" "+q.l+(q.n?": "+q.n:""))).on("click",function(){qShow(q)}).addTo(qAllLayer)});
   qAllLayer.addTo(map)})}
 $("qc").innerHTML='<option value="">Alle Kategorien</option>'+QCATS.map(function(k){return '<option value="'+k+'">'+QPRESET[k][0]+" "+esc(QPRESET[k][1])+"</option>"}).join("");
 $("qn").onclick=qSuggest;$("gq").onclick=function(e){e.preventDefault();$("qd").open=true;qSuggest();setTimeout(function(){$("qcur").scrollIntoView({behavior:"smooth",block:"center"})},300)};$("qa").onchange=qAll;
